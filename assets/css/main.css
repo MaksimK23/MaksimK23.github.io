@@ -226,7 +226,8 @@ img, svg, video { max-width: 100%; height: auto; }
   .toc-side { display: block; grid-column: 3; padding-top: clamp(2.5rem, 7vw, 5rem); }
   .toc-fab { display: none !important; }
 }
-.toc-side-inner { position: sticky; top: 5.5rem; max-height: calc(100vh - 7rem); overflow-y: auto; padding: 0 .5rem 2rem 0; max-width: 28rem; scrollbar-width: thin; }
+.toc-side-inner { position: sticky; top: 5.5rem; max-height: calc(100vh - 7rem); overflow-y: auto; padding: 0 .5rem 2rem 0; max-width: 28rem; scrollbar-width: thin; opacity: 0; pointer-events: none; transition: opacity .25s var(--ease); }
+.toc-side.is-shown .toc-side-inner { opacity: 1; pointer-events: auto; }
 .toc-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font: 600 var(--text-xs) var(--font-ui); text-transform: uppercase; letter-spacing: .1em; color: var(--faint); margin: 0 0 1rem; }
 .toc-left { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--accent); }
 .toc-list { font-family: var(--font-ui); font-size: var(--text-xs); line-height: 1.4; }

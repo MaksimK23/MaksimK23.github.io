@@ -722,6 +722,8 @@ export function initArticle(prose, article) {
 
   /* ═════════ Прогресс чтения, оставшееся время, активный раздел ═════════ */
   var bar = document.querySelector('.progress span');
+  var tocSide = document.querySelector('.toc-side');
+  var firstBlock = prose.querySelector('h2.block-heading, h2[id]') || heads[0] || null;
   var leftEls = document.querySelectorAll('[data-time-left]');
   var data = {}; try { data = JSON.parse(document.getElementById('article-data').textContent); } catch (e) { }
   var total = data.minutes || 0;
@@ -729,6 +731,7 @@ export function initArticle(prose, article) {
   function onScroll() {
     ticking = false;
     if (sheet && !sheet.hidden && innerWidth >= 1300) closeSheet(true);
+    if (tocSide) tocSide.classList.toggle('is-shown', firstBlock ? firstBlock.getBoundingClientRect().top < innerHeight * 0.75 : window.scrollY > 240);
     var r = prose.getBoundingClientRect();
     var span = r.height - innerHeight * 0.6;
     var p = Math.min(1, Math.max(0, (-r.top + innerHeight * 0.2) / span));
