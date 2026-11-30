@@ -2,7 +2,6 @@ import { copy, notify, scrollOptions } from './site.js';
 import { initAudioPlayer } from './audio-player.js';
 
 export function initArticle(prose, article) {
-  initAudioPlayer(prose, article);
   /* ═════════ Якоря у заголовков ═════════ */
   prose.querySelectorAll('.h-anchor').forEach(function (a) {
     a.addEventListener('click', function (e) {
@@ -1048,4 +1047,7 @@ export function initArticle(prose, article) {
       });
     }
   }
+
+  /* ═════════ Гибридный подкаст/TTS плеер (после оформления цитат и сносок) ═════════ */
+  initAudioPlayer(prose, article);
 }

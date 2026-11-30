@@ -13,7 +13,7 @@ function fmtTime(sec) {
   return m + ':' + rs;
 }
 
-/* ───────── Очистка текста для браузерного TTS (зеркало scripts/generate-audio.py) ───────── */
+/* ───────── Очистка текста для браузерного TTS ───────── */
 var ABBREVS = [
   [/\bтрлн\s+долл\.(?:\s*США)?/gi, 'триллионов долларов'],
   [/\bмлрд\s+долл\.(?:\s*США)?/gi, 'миллиардов долларов'],
@@ -41,28 +41,54 @@ var ABBREVS = [
 
 function cleanSpeechText(raw) {
   var t = String(raw || '');
-  // Таймкоды и сноски в квадратных скобках: [1], [00:05], [00:00:00 — 00:02:26], [Абзацы 1 — 3], [В. И. Ленин, ...]
+  // Сноски, таймкоды и ссылки в квадратных скобках
   t = t.replace(/\[[^\]]*\]/g, '');
+  // Отдельные диапазоны таймкодов без скобок (00:00:00 — 00:01:29 или 00:05)
+  t = t.replace(/\b\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?\b/g, '');
   // Голые URL
   t = t.replace(/https?:\/\/\S+/g, '');
   // Служебные стрелки и символы
-  t = t.replace(/[➟→←↓↑•▪▫#]/g, ' ');
-  // Расшифровка сокращений
+  t = t.replace(/[➟→←↓↑•▪▫▶#]/g, ' ');
   for (var i = 0; i < ABBREVS.length; i++) {
     t = t.replace(ABBREVS[i][0], ABBREVS[i][1]);
   }
-  // Пустые скобки
   t = t.replace(/\(\s*[;,.:—–-]*\s*\)/g, '');
   t = t.replace(/\s+([.,;:!?])/g, '$1');
   t = t.replace(/\s+/g, ' ').trim();
   return t;
 }
 
-function cleanHeadingForSpeech(raw) {
-  var t = cleanSpeechText(raw);
+function parseHeadingNode(node) {
+  // Специальная разметка render-heading.html: .block-num + .block-time + .block-title
+  var numEl = node.querySelector('.block-num');
+  var titleEl = node.querySelector('.block-title');
+  if (numEl && titleEl) {
+    var numMatch = (numEl.textContent || '').match(/\d+/);
+    var num = numMatch ? numMatch[0] : '';
+    var titleText = cleanSpeechText(titleEl.textContent || '');
+    if (num && titleText) {
+      return {
+        display: num + '. ' + titleText,
+        spoken: 'Глава ' + num + '. ' + titleText + (/[.!?]$/.test(titleText) ? '' : '.')
+      };
+    }
+  }
+
+  var clone = node.cloneNode(true);
+  clone.querySelectorAll('.h-anchor, .block-time, .quote-time').forEach(function (rm) { rm.remove(); });
+  var t = cleanSpeechText(clone.textContent || '');
   var m = t.match(/^Блок\s+(\d+)\s*[:.—–-]?\s*(.+)$/i);
-  if (m) return { display: m[1] + '. ' + m[2].trim(), spoken: 'Глава ' + m[1] + '. ' + m[2].trim() + '.' };
-  return { display: t, spoken: t };
+  if (m) {
+    var rest = m[2].trim();
+    return {
+      display: m[1] + '. ' + rest,
+      spoken: 'Глава ' + m[1] + '. ' + rest + (/[.!?]$/.test(rest) ? '' : '.')
+    };
+  }
+  return {
+    display: t,
+    spoken: t ? (t + (/[.!?]$/.test(t) ? '' : '.')) : ''
+  };
 }
 
 function extractTtsSegments(prose, articleTitle) {
@@ -70,8 +96,8 @@ function extractTtsSegments(prose, articleTitle) {
   var chapters = [];
 
   if (articleTitle) {
-    chapters.push({ title: 'Введение', index: 0 });
-    segments.push({ text: cleanSpeechText(articleTitle) + '.', el: null, kind: 'intro' });
+    chapters.push({ title: 'Введение', level: 2, index: 0, el: prose.firstElementChild || prose });
+    segments.push({ text: cleanSpeechText(articleTitle) + '.', el: prose.firstElementChild || prose, kind: 'intro' });
   }
 
   var skipUntilNextHeading = false;
@@ -85,19 +111,22 @@ function extractTtsSegments(prose, articleTitle) {
 
     var tag = node.tagName;
     if (tag === 'H2' || tag === 'H3' || tag === 'H4') {
-      var hClone = node.cloneNode(true);
-      hClone.querySelectorAll('.h-anchor').forEach(function (rm) { rm.remove(); });
-      var rawH = hClone.textContent || '';
+      var rawH = node.textContent || '';
       if (/Библиографический\s+список|Список\s+литературы/i.test(rawH)) break;
       if (/Структурная\s+карта/i.test(rawH)) {
         skipUntilNextHeading = true;
         continue;
       }
       skipUntilNextHeading = false;
-      var hInfo = cleanHeadingForSpeech(rawH);
+      var hInfo = parseHeadingNode(node);
       if (!hInfo.spoken) continue;
-      if (tag === 'H2') {
-        chapters.push({ title: hInfo.display, index: segments.length });
+      if (tag === 'H2' || tag === 'H3') {
+        chapters.push({
+          title: hInfo.display,
+          level: tag === 'H2' ? 2 : 3,
+          index: segments.length,
+          el: node
+        });
       }
       segments.push({ text: hInfo.spoken, el: node, kind: tag === 'H2' ? 'chapter' : 'subhead' });
       continue;
@@ -105,7 +134,26 @@ function extractTtsSegments(prose, articleTitle) {
 
     if (skipUntilNextHeading) continue;
 
-    if (tag === 'P' || tag === 'BLOCKQUOTE' || tag === 'UL' || tag === 'OL') {
+    if (tag === 'BLOCKQUOTE') {
+      var qLabel = '';
+      var headSpan = node.querySelector('.quote-head > span');
+      if (headSpan) qLabel = cleanSpeechText(headSpan.textContent || '');
+      var qClone = node.cloneNode(true);
+      qClone.querySelectorAll('.quote-head, .quote-time, .quote-more, .fn-ref, .h-anchor, mjx-container, .MathJax, script, style, sup').forEach(function (rm) {
+        rm.remove();
+      });
+      qClone.querySelectorAll('a').forEach(function (a) {
+        if (/^\s*\[?\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?\]?\s*$/.test(a.textContent || '')) a.remove();
+      });
+      var qBody = cleanSpeechText(qClone.textContent || '');
+      if (qBody.length > 1) {
+        var spokenQ = qLabel ? (qLabel + '. ' + qBody) : qBody;
+        segments.push({ text: spokenQ, el: node, kind: 'quote' });
+      }
+      continue;
+    }
+
+    if (tag === 'P' || tag === 'ASIDE' || tag === 'UL' || tag === 'OL') {
       var targets = (tag === 'UL' || tag === 'OL')
         ? Array.prototype.slice.call(node.querySelectorAll(':scope > li'))
         : [node];
@@ -113,7 +161,7 @@ function extractTtsSegments(prose, articleTitle) {
       for (var j = 0; j < targets.length; j++) {
         var el = targets[j];
         var clone = el.cloneNode(true);
-        clone.querySelectorAll('.fn-ref, .h-anchor, mjx-container, .MathJax, script, style, sup').forEach(function (rm) {
+        clone.querySelectorAll('.fn-ref, .h-anchor, .quote-time, mjx-container, .MathJax, script, style, sup').forEach(function (rm) {
           rm.remove();
         });
         clone.querySelectorAll('a').forEach(function (a) {
@@ -121,7 +169,7 @@ function extractTtsSegments(prose, articleTitle) {
         });
         var cleaned = cleanSpeechText(clone.textContent || '');
         if (cleaned.length > 1) {
-          segments.push({ text: cleaned, el: el, kind: tag === 'BLOCKQUOTE' ? 'quote' : 'text' });
+          segments.push({ text: cleaned, el: el, kind: 'text' });
         }
       }
     }
@@ -130,14 +178,27 @@ function extractTtsSegments(prose, articleTitle) {
   return { segments: segments, chapters: chapters };
 }
 
+function collectArticleHeadings(prose) {
+  var out = [];
+  var nodes = prose.querySelectorAll('h2, h3');
+  for (var i = 0; i < nodes.length; i++) {
+    var h = nodes[i];
+    if (h.closest('[data-pagefind-weight="0.2"]')) continue;
+    var raw = h.textContent || '';
+    if (/Библиографический\s+список|Список\s+литературы|Структурная\s+карта/i.test(raw)) continue;
+    out.push({ el: h, level: h.tagName === 'H2' ? 2 : 3, info: parseHeadingNode(h) });
+  }
+  return out;
+}
+
 function pickRussianVoice() {
   if (!('speechSynthesis' in window)) return null;
   var voices = window.speechSynthesis.getVoices() || [];
   var ru = voices.filter(function (v) { return /^ru/i.test(v.lang); });
   if (!ru.length) return null;
   var preferred = [
-    /Dmitry.*Online|Dmitry.*Natural/i,
-    /Svetlana.*Online|Svetlana.*Natural/i,
+    /Dmitry.*Online|Дмитрий.*Online|Dmitry.*Natural|Дмитрий.*Natural/i,
+    /Svetlana.*Online|Светлана.*Online|Svetlana.*Natural|Светлана.*Natural/i,
     /Google\s+русский/i,
     /Yuri|Milena|Pavel|Irina/i
   ];
@@ -155,12 +216,6 @@ export function initAudioPlayer(prose, article) {
 
   var mini = document.querySelector('[data-ap-mini]');
   var playBtn = root.querySelector('[data-ap-play]');
-  var miniPlayBtn = mini && mini.querySelector('[data-ap-mini-play]');
-  var miniCloseBtn = mini && mini.querySelector('[data-ap-mini-close]');
-  var miniTitle = mini && mini.querySelector('[data-ap-mini-title]');
-  var miniFill = mini && mini.querySelector('[data-ap-mini-fill]');
-  var miniTime = mini && mini.querySelector('[data-ap-mini-time]');
-
   var scrub = root.querySelector('[data-ap-scrub]');
   var timeEl = root.querySelector('[data-ap-time]');
   var chapterNowEl = root.querySelector('[data-ap-chapter-now]');
@@ -168,12 +223,28 @@ export function initAudioPlayer(prose, article) {
   var backBtn = root.querySelector('[data-ap-back]');
   var fwdBtn = root.querySelector('[data-ap-fwd]');
   var speedBtn = root.querySelector('[data-ap-speed]');
+  var voiceSelect = root.querySelector('[data-ap-voice]');
   var chaptersToggle = root.querySelector('[data-ap-chapters-toggle]');
   var chaptersCount = root.querySelector('[data-ap-chapters-count]');
-  var voiceSelect = root.querySelector('[data-ap-voice]');
   var chaptersPanel = root.querySelector('[data-ap-chapters]');
   var chapterList = root.querySelector('[data-ap-chapter-list]');
   var statusEl = root.querySelector('[data-ap-status]');
+
+  // Элементы плавающего мини-плеера
+  var miniPlayBtn = mini && mini.querySelector('[data-ap-mini-play]');
+  var miniCloseBtn = mini && mini.querySelector('[data-ap-mini-close]');
+  var miniTitle = mini && mini.querySelector('[data-ap-mini-title]');
+  var miniScrub = mini && mini.querySelector('[data-ap-mini-scrub]');
+  var miniTime = mini && mini.querySelector('[data-ap-mini-time]');
+  var miniBackBtn = mini && mini.querySelector('[data-ap-mini-back]');
+  var miniFwdBtn = mini && mini.querySelector('[data-ap-mini-fwd]');
+  var miniSpeedBtn = mini && mini.querySelector('[data-ap-mini-speed]');
+  var miniVoiceSelect = mini && mini.querySelector('[data-ap-mini-voice]');
+  var miniLocateBtn = mini && mini.querySelector('[data-ap-mini-locate]');
+  var miniChaptersToggle = mini && mini.querySelector('[data-ap-mini-chapters-toggle]');
+  var miniChaptersPanel = mini && mini.querySelector('[data-ap-mini-chapters]');
+  var miniChaptersClose = mini && mini.querySelector('[data-ap-mini-chapters-close]');
+  var miniChapterList = mini && mini.querySelector('[data-ap-mini-chapter-list]');
 
   var slug = root.dataset.audioSlug || location.pathname;
   var title = root.dataset.audioTitle || document.title;
@@ -191,7 +262,9 @@ export function initAudioPlayer(prose, article) {
 
   function currentSpeed() { return SPEEDS[speedIdx]; }
   function updateSpeedUI() {
-    speedBtn.textContent = currentSpeed() + '×';
+    var lbl = currentSpeed() + '×';
+    speedBtn.textContent = lbl;
+    if (miniSpeedBtn) miniSpeedBtn.textContent = lbl;
   }
   updateSpeedUI();
 
@@ -208,13 +281,86 @@ export function initAudioPlayer(prose, article) {
     statusEl.textContent = msg;
   }
 
-  function setScrubFill(pct) {
+  function setScrubValue(pct, skipMain, skipMini) {
     var clamped = Math.max(0, Math.min(100, pct || 0));
-    scrub.style.setProperty('--ap-pct', clamped.toFixed(2) + '%');
-    if (miniFill) miniFill.style.width = clamped.toFixed(2) + '%';
+    var pctStr = clamped.toFixed(2) + '%';
+    if (!skipMain) {
+      scrub.value = clamped;
+      scrub.style.setProperty('--ap-pct', pctStr);
+    }
+    if (miniScrub && !skipMini) {
+      miniScrub.value = clamped;
+      miniScrub.style.setProperty('--ap-pct', pctStr);
+    }
   }
 
-  // Мини-плеер при скролле вниз
+  /* ───────── Автопрокрутка к тексту и кнопка «К тексту» ───────── */
+  var autoFollow = true;
+  var activeTextEl = null;
+  var ignoreScrollUntil = 0;
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function scrollToTarget(el, force) {
+    if (!el) return;
+    if (!force && !autoFollow) return;
+    ignoreScrollUntil = Date.now() + 850;
+    try {
+      el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+    } catch (e) {
+      el.scrollIntoView();
+    }
+    updateLocateButton();
+  }
+
+  function isElementVisibleComfortably(el) {
+    if (!el) return true;
+    var r = el.getBoundingClientRect();
+    var vh = window.innerHeight || 800;
+    return r.bottom > 80 && r.top < vh - 120;
+  }
+
+  function updateLocateButton() {
+    if (!miniLocateBtn) return;
+    if (!activeTextEl || isElementVisibleComfortably(activeTextEl)) {
+      miniLocateBtn.hidden = true;
+      return;
+    }
+    var r = activeTextEl.getBoundingClientRect();
+    miniLocateBtn.textContent = r.top < 80 ? '↑ К тексту' : '↓ К тексту';
+    miniLocateBtn.hidden = false;
+  }
+
+  function onUserManualScroll() {
+    if (Date.now() < ignoreScrollUntil) return;
+    if (!activeTextEl) return;
+    if (!isElementVisibleComfortably(activeTextEl)) {
+      autoFollow = false;
+    }
+    updateLocateButton();
+  }
+
+  window.addEventListener('wheel', function () {
+    if (activeTextEl && Date.now() >= ignoreScrollUntil) {
+      setTimeout(onUserManualScroll, 120);
+    }
+  }, { passive: true });
+  window.addEventListener('touchmove', function () {
+    if (activeTextEl && Date.now() >= ignoreScrollUntil) {
+      setTimeout(onUserManualScroll, 120);
+    }
+  }, { passive: true });
+  window.addEventListener('scroll', function () {
+    updateLocateButton();
+  }, { passive: true });
+
+  if (miniLocateBtn) {
+    miniLocateBtn.addEventListener('click', function () {
+      autoFollow = true;
+      scrollToTarget(activeTextEl, true);
+    });
+  }
+
+  /* ───────── Видимость мини-плеера и списков разделов ───────── */
   var playerInView = true;
   var miniDismissed = false;
   var hasStarted = false;
@@ -222,6 +368,11 @@ export function initAudioPlayer(prose, article) {
     if (!mini) return;
     var show = hasStarted && !playerInView && !miniDismissed;
     mini.hidden = !show;
+    if (!show && miniChaptersPanel) {
+      miniChaptersPanel.hidden = true;
+      if (miniChaptersToggle) miniChaptersToggle.setAttribute('aria-expanded', 'false');
+    }
+    if (show) updateLocateButton();
   }
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (entries) {
@@ -231,12 +382,63 @@ export function initAudioPlayer(prose, article) {
     }, { threshold: 0.1 }).observe(root);
   }
 
-  // Тоггл списка глав
   chaptersToggle.addEventListener('click', function () {
     var open = chaptersPanel.hidden;
     chaptersPanel.hidden = !open;
     chaptersToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
+
+  if (miniChaptersToggle && miniChaptersPanel) {
+    miniChaptersToggle.addEventListener('click', function () {
+      var open = miniChaptersPanel.hidden;
+      miniChaptersPanel.hidden = !open;
+      miniChaptersToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        var activeBtn = miniChapterList.querySelector('.ap-chapter-btn.is-active');
+        if (activeBtn) activeBtn.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+  if (miniChaptersClose && miniChaptersPanel) {
+    miniChaptersClose.addEventListener('click', function () {
+      miniChaptersPanel.hidden = true;
+      if (miniChaptersToggle) miniChaptersToggle.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function renderChaptersInto(listEl, list, onSelect, showTime) {
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    list.forEach(function (ch, idx) {
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ap-chapter-btn' + (ch.level === 3 ? ' is-sub' : ' is-main');
+      btn.dataset.idx = idx;
+      var tSpan = document.createElement('span');
+      tSpan.className = 'ap-ch-title';
+      tSpan.textContent = ch.title;
+      btn.appendChild(tSpan);
+      if (showTime && ch.start != null) {
+        var timeSpan = document.createElement('span');
+        timeSpan.className = 'ap-ch-time';
+        timeSpan.textContent = fmtTime(ch.start);
+        btn.appendChild(timeSpan);
+      }
+      btn.addEventListener('click', function () { onSelect(ch, idx); });
+      li.appendChild(btn);
+      listEl.appendChild(li);
+    });
+  }
+
+  function highlightChapterInBoth(idx) {
+    [chapterList, miniChapterList].forEach(function (listEl) {
+      if (!listEl) return;
+      listEl.querySelectorAll('.ap-chapter-btn').forEach(function (b, j) {
+        b.classList.toggle('is-active', j === idx);
+      });
+    });
+  }
 
   /* ══════════════════════════════════════════════════
      РЕЖИМ 1: Готовый нейросетевой MP3-подкаст
@@ -251,38 +453,50 @@ export function initAudioPlayer(prose, article) {
     var activeChapterIdx = -1;
     var isScrubbing = false;
     var savedPos = 0;
-    try {
-      savedPos = parseFloat(localStorage.getItem(storagePosKey)) || 0;
-    } catch (e) {}
+    try { savedPos = parseFloat(localStorage.getItem(storagePosKey)) || 0; } catch (e) {}
 
-    function renderChapters(list) {
-      chapters = Array.isArray(list) ? list : [];
+    var domHeadings = collectArticleHeadings(prose);
+
+    function matchChapterElement(ch) {
+      if (ch.title === 'Введение') return prose.firstElementChild || prose;
+      var needle = cleanSpeechText(ch.title).toLowerCase();
+      for (var i = 0; i < domHeadings.length; i++) {
+        var cand = cleanSpeechText(domHeadings[i].info.display).toLowerCase();
+        if (cand === needle || cand.indexOf(needle) >= 0 || needle.indexOf(cand) >= 0) {
+          return domHeadings[i].el;
+        }
+      }
+      return null;
+    }
+
+    function renderMp3Chapters(list) {
+      chapters = (Array.isArray(list) ? list : []).map(function (ch) {
+        return {
+          title: ch.title,
+          level: ch.level || 2,
+          start: ch.start || 0,
+          el: matchChapterElement(ch)
+        };
+      });
       if (!chapters.length) return;
       chaptersToggle.hidden = false;
       chaptersCount.textContent = '(' + chapters.length + ')';
-      chapterList.innerHTML = '';
-      chapters.forEach(function (ch, idx) {
-        var li = document.createElement('li');
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'ap-chapter-btn';
-        btn.dataset.idx = idx;
-        var tSpan = document.createElement('span');
-        tSpan.className = 'ap-ch-title';
-        tSpan.textContent = ch.title;
-        var timeSpan = document.createElement('span');
-        timeSpan.className = 'ap-ch-time';
-        timeSpan.textContent = fmtTime(ch.start);
-        btn.appendChild(tSpan);
-        btn.appendChild(timeSpan);
-        btn.addEventListener('click', function () {
-          audio.currentTime = ch.start || 0;
-          hasStarted = true;
-          audio.play().catch(function () {});
-        });
-        li.appendChild(btn);
-        chapterList.appendChild(li);
-      });
+      if (miniChaptersToggle) miniChaptersToggle.hidden = false;
+
+      var onSelect = function (ch) {
+        audio.currentTime = ch.start || 0;
+        hasStarted = true;
+        autoFollow = true;
+        if (ch.el) {
+          activeTextEl = ch.el;
+          scrollToTarget(ch.el, true);
+        }
+        if (miniChaptersPanel) miniChaptersPanel.hidden = true;
+        if (miniChaptersToggle) miniChaptersToggle.setAttribute('aria-expanded', 'false');
+        audio.play().catch(function () {});
+      };
+      renderChaptersInto(chapterList, chapters, onSelect, true);
+      renderChaptersInto(miniChapterList, chapters, onSelect, true);
     }
 
     if (metaSrc) {
@@ -293,7 +507,7 @@ export function initAudioPlayer(prose, article) {
           if (data.duration && !isFinite(audio.duration)) {
             timeEl.textContent = fmtTime(savedPos) + ' / ' + fmtTime(data.duration);
           }
-          if (data.chapters) renderChapters(data.chapters);
+          if (data.chapters) renderMp3Chapters(data.chapters);
         })
         .catch(function () {});
     }
@@ -310,10 +524,12 @@ export function initAudioPlayer(prose, article) {
       if (ch) {
         chapterNowEl.textContent = ch.title;
         if (miniTitle) miniTitle.textContent = ch.title;
+        if (ch.el) {
+          activeTextEl = ch.el;
+          if (!audio.paused) scrollToTarget(ch.el, false);
+        }
       }
-      chapterList.querySelectorAll('.ap-chapter-btn').forEach(function (b, j) {
-        b.classList.toggle('is-active', j === idx);
-      });
+      highlightChapterInBoth(idx);
     }
 
     function syncProgress() {
@@ -321,8 +537,7 @@ export function initAudioPlayer(prose, article) {
       var cur = audio.currentTime || 0;
       if (isFinite(dur) && dur > 0) {
         var pct = (cur / dur) * 100;
-        if (!isScrubbing) scrub.value = pct;
-        setScrubFill(pct);
+        if (!isScrubbing) setScrubValue(pct, false, false);
         timeEl.textContent = fmtTime(cur) + ' / ' + fmtTime(dur);
         if (miniTime) miniTime.textContent = fmtTime(cur);
       } else {
@@ -334,12 +549,9 @@ export function initAudioPlayer(prose, article) {
 
     var saveThrottle = 0;
     audio.addEventListener('loadedmetadata', function () {
-      if (savedPos > 5 && savedPos < audio.duration - 15) {
-        audio.currentTime = savedPos;
-      }
+      if (savedPos > 5 && savedPos < audio.duration - 15) audio.currentTime = savedPos;
       syncProgress();
     });
-
     audio.addEventListener('timeupdate', function () {
       syncProgress();
       var now = Date.now();
@@ -348,7 +560,6 @@ export function initAudioPlayer(prose, article) {
         try { localStorage.setItem(storagePosKey, String(Math.floor(audio.currentTime))); } catch (e) {}
       }
     });
-
     audio.addEventListener('play', function () {
       hasStarted = true;
       setPlayingUI(true);
@@ -366,7 +577,6 @@ export function initAudioPlayer(prose, article) {
     });
     audio.addEventListener('error', function () {
       setPlayingUI(false);
-      // Автоматический откат на браузерный TTS, если MP3 недоступен
       setStatus('MP3-файл недоступен — переключено на озвучку браузером.');
       initBrowserTts();
     });
@@ -381,6 +591,18 @@ export function initAudioPlayer(prose, article) {
         audio.pause();
       }
     }
+    function skipBack() { audio.currentTime = Math.max(0, (audio.currentTime || 0) - 15); syncProgress(); }
+    function skipFwd() {
+      var dur = isFinite(audio.duration) ? audio.duration : (audio.currentTime + 30);
+      audio.currentTime = Math.min(dur, (audio.currentTime || 0) + 30);
+      syncProgress();
+    }
+    function cycleSpeed() {
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      audio.playbackRate = currentSpeed();
+      updateSpeedUI();
+      try { localStorage.setItem(storageSpeedKey, String(currentSpeed())); } catch (e) {}
+    }
 
     playBtn.addEventListener('click', togglePlay);
     if (miniPlayBtn) miniPlayBtn.addEventListener('click', togglePlay);
@@ -391,38 +613,34 @@ export function initAudioPlayer(prose, article) {
         updateMiniVisibility();
       });
     }
+    backBtn.addEventListener('click', skipBack);
+    if (miniBackBtn) miniBackBtn.addEventListener('click', skipBack);
+    fwdBtn.addEventListener('click', skipFwd);
+    if (miniFwdBtn) miniFwdBtn.addEventListener('click', skipFwd);
+    speedBtn.addEventListener('click', cycleSpeed);
+    if (miniSpeedBtn) miniSpeedBtn.addEventListener('click', cycleSpeed);
 
-    backBtn.addEventListener('click', function () {
-      audio.currentTime = Math.max(0, (audio.currentTime || 0) - 15);
-      syncProgress();
-    });
-    fwdBtn.addEventListener('click', function () {
-      var dur = isFinite(audio.duration) ? audio.duration : (audio.currentTime + 30);
-      audio.currentTime = Math.min(dur, (audio.currentTime || 0) + 30);
-      syncProgress();
-    });
-
-    speedBtn.addEventListener('click', function () {
-      speedIdx = (speedIdx + 1) % SPEEDS.length;
-      audio.playbackRate = currentSpeed();
-      updateSpeedUI();
-      try { localStorage.setItem(storageSpeedKey, String(currentSpeed())); } catch (e) {}
-    });
-
-    scrub.addEventListener('input', function () {
-      isScrubbing = true;
-      setScrubFill(parseFloat(scrub.value));
-      if (isFinite(audio.duration) && audio.duration > 0) {
-        var previewSec = (parseFloat(scrub.value) / 100) * audio.duration;
-        timeEl.textContent = fmtTime(previewSec) + ' / ' + fmtTime(audio.duration);
-      }
-    });
-    scrub.addEventListener('change', function () {
-      isScrubbing = false;
-      if (isFinite(audio.duration) && audio.duration > 0) {
-        audio.currentTime = (parseFloat(scrub.value) / 100) * audio.duration;
-      }
-    });
+    function bindScrub(inputEl, isMini) {
+      if (!inputEl) return;
+      inputEl.addEventListener('input', function () {
+        isScrubbing = true;
+        var val = parseFloat(inputEl.value);
+        setScrubValue(val, !isMini, isMini);
+        if (isFinite(audio.duration) && audio.duration > 0) {
+          var previewSec = (val / 100) * audio.duration;
+          timeEl.textContent = fmtTime(previewSec) + ' / ' + fmtTime(audio.duration);
+          if (miniTime) miniTime.textContent = fmtTime(previewSec);
+        }
+      });
+      inputEl.addEventListener('change', function () {
+        isScrubbing = false;
+        if (isFinite(audio.duration) && audio.duration > 0) {
+          audio.currentTime = (parseFloat(inputEl.value) / 100) * audio.duration;
+        }
+      });
+    }
+    bindScrub(scrub, false);
+    bindScrub(miniScrub, true);
 
     function setupMediaSession() {
       if (!('mediaSession' in navigator)) return;
@@ -437,8 +655,8 @@ export function initAudioPlayer(prose, article) {
         });
         navigator.mediaSession.setActionHandler('play', function () { audio.play(); });
         navigator.mediaSession.setActionHandler('pause', function () { audio.pause(); });
-        navigator.mediaSession.setActionHandler('seekbackward', function () { audio.currentTime = Math.max(0, audio.currentTime - 15); });
-        navigator.mediaSession.setActionHandler('seekforward', function () { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30); });
+        navigator.mediaSession.setActionHandler('seekbackward', skipBack);
+        navigator.mediaSession.setActionHandler('seekforward', skipFwd);
       } catch (e) {}
     }
 
@@ -457,6 +675,8 @@ export function initAudioPlayer(prose, article) {
     backBtn.title = 'Предыдущий абзац';
     fwdBtn.textContent = 'Абз. →';
     fwdBtn.title = 'Следующий абзац';
+    if (miniBackBtn) { miniBackBtn.textContent = '← Абз.'; miniBackBtn.title = 'Предыдущий абзац'; }
+    if (miniFwdBtn) { miniFwdBtn.textContent = 'Абз. →'; miniFwdBtn.title = 'Следующий абзац'; }
 
     if (!('speechSynthesis' in window)) {
       setStatus('Ваш браузер не поддерживает встроенный синтез речи.');
@@ -483,34 +703,43 @@ export function initAudioPlayer(prose, article) {
     try { selectedVoiceName = localStorage.getItem(storageVoiceKey) || ''; } catch (e) {}
 
     function populateVoices() {
-      if (!voiceSelect) return;
       var ru = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^ru/i.test(v.lang); });
-      if (ru.length < 2) { voiceSelect.hidden = true; return; }
+      var selects = [voiceSelect, miniVoiceSelect].filter(Boolean);
+      if (ru.length < 2) {
+        selects.forEach(function (s) { s.hidden = true; });
+        return;
+      }
       var best = pickRussianVoice();
       var chosen = ru.find(function (v) { return v.name === selectedVoiceName; }) || best || ru[0];
       selectedVoiceName = chosen ? chosen.name : '';
-      voiceSelect.innerHTML = '';
-      ru.forEach(function (v) {
-        var opt = document.createElement('option');
-        opt.value = v.name;
-        opt.textContent = v.name.replace(/^Microsoft\s+/i, '').replace(/\s*-\s*Russian\s*\(Russia\)/i, '');
-        if (v.name === selectedVoiceName) opt.selected = true;
-        voiceSelect.appendChild(opt);
+
+      selects.forEach(function (sel) {
+        sel.innerHTML = '';
+        ru.forEach(function (v) {
+          var opt = document.createElement('option');
+          opt.value = v.name;
+          opt.textContent = v.name.replace(/^Microsoft\s+/i, '').replace(/\s*-\s*Russian\s*\(Russia\)/i, '');
+          if (v.name === selectedVoiceName) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.hidden = false;
       });
-      voiceSelect.hidden = false;
     }
 
     populateVoices();
     if ('onvoiceschanged' in window.speechSynthesis) {
       window.speechSynthesis.addEventListener('voiceschanged', populateVoices);
     }
-    if (voiceSelect) {
-      voiceSelect.addEventListener('change', function () {
-        selectedVoiceName = voiceSelect.value;
-        try { localStorage.setItem(storageVoiceKey, selectedVoiceName); } catch (e) {}
-        if (speaking && !paused) speakFrom(curIdx);
-      });
+
+    function onVoiceChange(newVal) {
+      selectedVoiceName = newVal;
+      if (voiceSelect) voiceSelect.value = newVal;
+      if (miniVoiceSelect) miniVoiceSelect.value = newVal;
+      try { localStorage.setItem(storageVoiceKey, selectedVoiceName); } catch (e) {}
+      if (speaking && !paused) speakFrom(curIdx, false);
     }
+    if (voiceSelect) voiceSelect.addEventListener('change', function () { onVoiceChange(voiceSelect.value); });
+    if (miniVoiceSelect) miniVoiceSelect.addEventListener('change', function () { onVoiceChange(miniVoiceSelect.value); });
 
     function getActiveVoice() {
       var ru = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^ru/i.test(v.lang); });
@@ -524,20 +753,16 @@ export function initAudioPlayer(prose, article) {
     if (chapters.length) {
       chaptersToggle.hidden = false;
       chaptersCount.textContent = '(' + chapters.length + ')';
-      chapterList.innerHTML = '';
-      chapters.forEach(function (ch, idx) {
-        var li = document.createElement('li');
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'ap-chapter-btn';
-        btn.textContent = ch.title;
-        btn.addEventListener('click', function () {
-          curIdx = ch.index;
-          speakFrom(curIdx);
-        });
-        li.appendChild(btn);
-        chapterList.appendChild(li);
-      });
+      if (miniChaptersToggle) miniChaptersToggle.hidden = false;
+
+      var onSelectChapter = function (ch) {
+        autoFollow = true;
+        if (miniChaptersPanel) miniChaptersPanel.hidden = true;
+        if (miniChaptersToggle) miniChaptersToggle.setAttribute('aria-expanded', 'false');
+        speakFrom(ch.index, true);
+      };
+      renderChaptersInto(chapterList, chapters, onSelectChapter, false);
+      renderChaptersInto(miniChapterList, chapters, onSelectChapter, false);
     }
 
     function clearHighlight() {
@@ -546,10 +771,9 @@ export function initAudioPlayer(prose, article) {
 
     function syncTtsUI() {
       var pct = segments.length > 1 ? (curIdx / (segments.length - 1)) * 100 : 0;
-      scrub.value = pct;
-      setScrubFill(pct);
+      setScrubValue(pct, false, false);
       timeEl.textContent = (curIdx + 1) + ' / ' + segments.length;
-      if (miniTime) miniTime.textContent = Math.round(pct) + '%';
+      if (miniTime) miniTime.textContent = (curIdx + 1) + '/' + segments.length;
 
       var chIdx = 0;
       for (var i = 0; i < chapters.length; i++) {
@@ -559,19 +783,19 @@ export function initAudioPlayer(prose, article) {
         chapterNowEl.textContent = chapters[chIdx].title;
         if (miniTitle) miniTitle.textContent = chapters[chIdx].title;
       }
-      chapterList.querySelectorAll('.ap-chapter-btn').forEach(function (b, j) {
-        b.classList.toggle('is-active', j === chIdx);
-      });
+      highlightChapterInBoth(chIdx);
     }
 
-    function speakFrom(idx) {
+    function speakFrom(idx, forceScroll) {
       window.speechSynthesis.cancel();
       clearHighlight();
       if (idx < 0) idx = 0;
       if (idx >= segments.length) {
         speaking = false;
         paused = false;
+        activeTextEl = null;
         setPlayingUI(false);
+        updateLocateButton();
         try { localStorage.removeItem(storagePosKey + '_tts'); } catch (e) {}
         return;
       }
@@ -587,7 +811,9 @@ export function initAudioPlayer(prose, article) {
       var seg = segments[curIdx];
       if (seg.el) {
         activeEl = seg.el;
+        activeTextEl = seg.el;
         activeEl.classList.add('is-speaking');
+        scrollToTarget(activeEl, !!forceScroll);
       }
 
       var utt = new SpeechSynthesisUtterance(seg.text);
@@ -597,7 +823,7 @@ export function initAudioPlayer(prose, article) {
       if (voice) utt.voice = voice;
 
       utt.onend = function () {
-        if (speaking && !paused) speakFrom(curIdx + 1);
+        if (speaking && !paused) speakFrom(curIdx + 1, false);
       };
       utt.onerror = function (ev) {
         if (ev.error === 'interrupted' || ev.error === 'canceled') return;
@@ -609,7 +835,8 @@ export function initAudioPlayer(prose, article) {
 
     function toggleTts() {
       if (!speaking) {
-        speakFrom(curIdx);
+        autoFollow = true;
+        speakFrom(curIdx, curIdx > 0);
       } else if (paused) {
         paused = false;
         setPlayingUI(true);
@@ -621,12 +848,22 @@ export function initAudioPlayer(prose, article) {
       }
     }
 
+    function prevPara() { autoFollow = true; speakFrom(Math.max(0, curIdx - 1), true); }
+    function nextPara() { autoFollow = true; speakFrom(Math.min(segments.length - 1, curIdx + 1), true); }
+    function cycleTtsSpeed() {
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      updateSpeedUI();
+      try { localStorage.setItem(storageSpeedKey, String(currentSpeed())); } catch (e) {}
+      if (speaking && !paused) speakFrom(curIdx, false);
+    }
+
     playBtn.addEventListener('click', toggleTts);
     if (miniPlayBtn) miniPlayBtn.addEventListener('click', toggleTts);
     if (miniCloseBtn) {
       miniCloseBtn.addEventListener('click', function () {
         speaking = false;
         paused = false;
+        activeTextEl = null;
         window.speechSynthesis.cancel();
         clearHighlight();
         setPlayingUI(false);
@@ -635,18 +872,23 @@ export function initAudioPlayer(prose, article) {
       });
     }
 
-    backBtn.addEventListener('click', function () { speakFrom(Math.max(0, curIdx - 1)); });
-    fwdBtn.addEventListener('click', function () { speakFrom(Math.min(segments.length - 1, curIdx + 1)); });
-    speedBtn.addEventListener('click', function () {
-      speedIdx = (speedIdx + 1) % SPEEDS.length;
-      updateSpeedUI();
-      try { localStorage.setItem(storageSpeedKey, String(currentSpeed())); } catch (e) {}
-      if (speaking && !paused) speakFrom(curIdx);
-    });
-    scrub.addEventListener('change', function () {
-      var target = Math.round((parseFloat(scrub.value) / 100) * (segments.length - 1));
-      speakFrom(target);
-    });
+    backBtn.addEventListener('click', prevPara);
+    if (miniBackBtn) miniBackBtn.addEventListener('click', prevPara);
+    fwdBtn.addEventListener('click', nextPara);
+    if (miniFwdBtn) miniFwdBtn.addEventListener('click', nextPara);
+    speedBtn.addEventListener('click', cycleTtsSpeed);
+    if (miniSpeedBtn) miniSpeedBtn.addEventListener('click', cycleTtsSpeed);
+
+    function bindTtsScrub(inputEl) {
+      if (!inputEl) return;
+      inputEl.addEventListener('change', function () {
+        var target = Math.round((parseFloat(inputEl.value) / 100) * (segments.length - 1));
+        autoFollow = true;
+        speakFrom(target, true);
+      });
+    }
+    bindTtsScrub(scrub);
+    bindTtsScrub(miniScrub);
 
     window.addEventListener('beforeunload', function () {
       if (speaking) window.speechSynthesis.cancel();

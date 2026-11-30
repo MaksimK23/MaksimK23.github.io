@@ -50,7 +50,7 @@
     <div class="ap-btn-group">
       <select class="ap-btn ap-voice" data-ap-voice aria-label="Голос озвучки" hidden></select>
       <button class="ap-btn" type="button" data-ap-chapters-toggle aria-expanded="false" hidden>
-        Главы <span class="ap-chapters-count" data-ap-chapters-count></span>
+        Разделы <span class="ap-chapters-count" data-ap-chapters-count></span>
       </button>
       {{- if $audioUrl }}
       <a class="ap-btn ap-dl" href="{{ $audioUrl }}" download title="Скачать MP3" aria-label="Скачать MP3">
@@ -69,15 +69,38 @@
 </section>
 
 <div class="ap-mini" data-ap-mini hidden data-pagefind-ignore>
-  <button class="ap-mini-play" type="button" data-ap-mini-play aria-label="Воспроизвести или поставить на паузу">
-    <svg class="ap-ico-play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
-    <svg class="ap-ico-pause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M6.5 5h4v14h-4zm7 0h4v14h-4z"/></svg>
-  </button>
-  <div class="ap-mini-body">
-    <div class="ap-mini-title" data-ap-mini-title>Аудиоверсия</div>
-    <div class="ap-mini-bar"><span data-ap-mini-fill></span></div>
+  <div class="ap-mini-chapters" data-ap-mini-chapters hidden>
+    <div class="ap-mini-chapters-head">
+      <span>Главы и подразделы</span>
+      <button class="ap-mini-close" type="button" data-ap-mini-chapters-close aria-label="Закрыть список разделов">✕</button>
+    </div>
+    <ol class="ap-chapter-list" data-ap-mini-chapter-list></ol>
   </div>
-  <span class="ap-mini-time" data-ap-mini-time>0:00</span>
-  <button class="ap-mini-close" type="button" data-ap-mini-close aria-label="Закрыть мини-плеер">✕</button>
+
+  <div class="ap-mini-top">
+    <button class="ap-mini-play" type="button" data-ap-mini-play aria-label="Воспроизвести или поставить на паузу">
+      <svg class="ap-ico-play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+      <svg class="ap-ico-pause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M6.5 5h4v14h-4zm7 0h4v14h-4z"/></svg>
+    </button>
+    <div class="ap-mini-body">
+      <div class="ap-mini-title" data-ap-mini-title>Аудиоверсия</div>
+      <input class="ap-scrub ap-mini-scrub" type="range" min="0" max="100" value="0" step="0.1" data-ap-mini-scrub aria-label="Позиция воспроизведения">
+    </div>
+    <span class="ap-mini-time" data-ap-mini-time>0:00</span>
+    <button class="ap-mini-close" type="button" data-ap-mini-close aria-label="Закрыть мини-плеер">✕</button>
+  </div>
+
+  <div class="ap-mini-controls">
+    <div class="ap-btn-group">
+      <button class="ap-btn ap-btn-sm" type="button" data-ap-mini-back aria-label="Назад">−15с</button>
+      <button class="ap-btn ap-btn-sm" type="button" data-ap-mini-fwd aria-label="Вперёд">+30с</button>
+      <button class="ap-btn ap-btn-sm" type="button" data-ap-mini-speed aria-label="Скорость">1×</button>
+    </div>
+    <div class="ap-btn-group">
+      <button class="ap-btn ap-btn-sm ap-btn-locate" type="button" data-ap-mini-locate hidden title="Вернуться к озвучиваемому тексту">↑ К тексту</button>
+      <select class="ap-btn ap-btn-sm ap-voice ap-mini-voice" data-ap-mini-voice aria-label="Голос озвучки" hidden></select>
+      <button class="ap-btn ap-btn-sm" type="button" data-ap-mini-chapters-toggle aria-expanded="false" hidden>Разделы</button>
+    </div>
+  </div>
 </div>
 {{- end -}}

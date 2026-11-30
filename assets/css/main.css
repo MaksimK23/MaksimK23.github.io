@@ -652,6 +652,8 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
   transition: background-color .12s, color .12s;
 }
 .ap-chapter-btn:hover { background: var(--surface-2); color: var(--text); }
+.ap-chapter-btn.is-main { font-weight: 500; color: var(--text); }
+.ap-chapter-btn.is-sub { padding-left: 1.45rem; font-size: calc(var(--text-xs) * 0.94); color: var(--muted); }
 .ap-chapter-btn.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .ap-ch-title { flex: 1; min-width: 0; }
 .ap-ch-time { flex-shrink: 0; font-variant-numeric: tabular-nums; color: var(--faint); }
@@ -667,32 +669,34 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
   box-shadow: -8px 0 0 color-mix(in srgb, var(--accent-soft) 55%, transparent), 8px 0 0 color-mix(in srgb, var(--accent-soft) 55%, transparent);
 }
 
-/* Плавающий мини-плеер при прокрутке статьи */
+/* Полнофункциональный плавающий мини-плеер при прокрутке статьи */
 .ap-mini {
   position: fixed;
   left: 50%;
-  bottom: 1rem;
+  bottom: .9rem;
   transform: translateX(-50%);
-  z-index: 25;
-  width: min(32rem, calc(100vw - 1.5rem));
+  z-index: 26;
+  width: min(38rem, calc(100vw - 1.25rem));
   display: flex;
-  align-items: center;
-  gap: .7rem;
-  padding: .55rem .75rem;
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  backdrop-filter: blur(12px);
+  flex-direction: column;
+  gap: .45rem;
+  padding: .65rem .85rem;
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--border);
-  border-radius: 999px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.18);
+  border-top: 2px solid var(--accent);
+  border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(0,0,0,.22);
   font-family: var(--font-ui);
 }
 .ap-mini[hidden] { display: none; }
+.ap-mini-top { display: flex; align-items: center; gap: .65rem; }
 .ap-mini-play {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 2.2rem;
+  height: 2.2rem;
   border: 0;
   border-radius: 50%;
   background: var(--accent);
@@ -700,10 +704,9 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
   cursor: pointer;
 }
 [data-theme="dark"] .ap-mini-play { color: #1a0d0b; }
-.ap-mini-body { flex: 1; min-width: 0; }
-.ap-mini-title { font-size: var(--text-xs); font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: .25rem; }
-.ap-mini-bar { height: 3px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.ap-mini-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
+.ap-mini-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
+.ap-mini-title { font-size: var(--text-xs); font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-mini-scrub { height: 4px; margin: 0; }
 .ap-mini-time { flex-shrink: 0; font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .ap-mini-close {
   flex-shrink: 0;
@@ -718,6 +721,48 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
   cursor: pointer;
 }
 .ap-mini-close:hover { background: var(--surface-2); color: var(--text); }
+
+.ap-mini-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+}
+.ap-btn-sm { padding: .22rem .5rem; font-size: calc(var(--text-xs) * 0.94); }
+.ap-mini-voice { max-width: 9.5rem; }
+.ap-btn-locate {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.ap-btn-locate:hover { background: var(--accent); color: var(--surface); }
+.ap-btn-locate[hidden] { display: none; }
+
+.ap-mini-chapters {
+  max-height: min(20rem, 48vh);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: .5rem;
+  margin-bottom: .15rem;
+  border-bottom: 1px solid var(--border);
+}
+.ap-mini-chapters[hidden] { display: none; }
+.ap-mini-chapters-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: .35rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--accent);
+}
+.ap-mini-chapters .ap-chapter-list { max-height: 16rem; }
+
 @media (max-width: 639px) {
-  .ap-mini { bottom: 4.25rem; }
+  .ap-mini { bottom: 4.1rem; padding: .55rem .7rem; }
+  .ap-mini-voice { max-width: 7.5rem; }
 }

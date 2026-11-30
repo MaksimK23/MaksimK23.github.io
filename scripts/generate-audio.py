@@ -97,6 +97,7 @@ class Segment:
     kind: str       # 'intro' | 'chapter' | 'subhead' | 'quote' | 'text'
     text: str
     chapter_title: str | None = None
+    chapter_level: int = 2
     pause_before: float = 0.0
     pause_after: float = 0.35
 
@@ -244,10 +245,16 @@ def extract_segments(md_path: pathlib.Path) -> tuple[dict[str, str], list[Segmen
     def flush_quote() -> None:
         if not quote_buf:
             return
-        joined = clean_inline(" ".join(quote_buf))
+        raw_q = " ".join(quote_buf)
         quote_buf.clear()
+        prefix = ""
+        if re.search(r"\[\s*\[?\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?\]?", raw_q):
+            prefix = "Цитата из видео. "
+        elif re.search(r"\[\s*[Сс]тр\.?\s*\d+", raw_q):
+            prefix = "Цитата из документа. "
+        joined = clean_inline(raw_q)
         if joined and len(joined) > 1:
-            segments.append(Segment(kind="quote", text=joined, pause_before=0.45, pause_after=0.55))
+            segments.append(Segment(kind="quote", text=prefix + joined, pause_before=0.45, pause_after=0.55))
 
     for line in lines:
         s = line.strip()
@@ -289,11 +296,12 @@ def extract_segments(md_path: pathlib.Path) -> tuple[dict[str, str], list[Segmen
             else:
                 cleaned_h = clean_inline(htext)
                 if cleaned_h:
-                    if not cleaned_h.endswith((".", "!", "?")):
-                        cleaned_h += "."
+                    spoken_h = cleaned_h if cleaned_h.endswith((".", "!", "?")) else cleaned_h + "."
                     segments.append(Segment(
                         kind="subhead",
-                        text=cleaned_h,
+                        text=spoken_h,
+                        chapter_title=cleaned_h if level == 3 else None,
+                        chapter_level=3,
                         pause_before=0.7,
                         pause_after=0.45,
                     ))
@@ -509,6 +517,7 @@ def build_audio_azure(
         if seg.chapter_title:
             chapters.append({
                 "title": seg.chapter_title,
+                "level": seg.chapter_level,
                 "start": round(current_sec, 2),
             })
 
@@ -773,6 +782,7 @@ async def build_audio(
         if seg.chapter_title:
             chapters.append({
                 "title": seg.chapter_title,
+                "level": seg.chapter_level,
                 "start": round(current_sec, 2),
             })
 
