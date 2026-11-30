@@ -1,6 +1,7 @@
 {{- $audio := .Params.audio -}}
 {{- $meta := .Params.audio_meta -}}
-{{- $enabled := or $audio .Params.audio_tts site.Params.audio_tts_all -}}
+{{- $siteOn := and site.Params.audio_tts_all (eq .Section "articles") (ne .Params.audio_tts false) -}}
+{{- $enabled := or $audio .Params.audio_tts $siteOn -}}
 {{- if $enabled -}}
 {{- $audioUrl := "" -}}
 {{- if $audio -}}

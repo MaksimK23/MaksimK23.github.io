@@ -18,6 +18,8 @@ summaryLength = 40
   telegram_iv_rhash = ""
   # Ссылка на ваш Telegram-канал, например "https://t.me/krasny_kaban". Пусто — кнопка скрыта
   telegram_channel = ""
+  # Гибридный аудиоплеер на всех статьях: MP3 (если задано поле audio) или браузерный TTS
+  audio_tts_all = true
 
   # Комментарии Giscus (GitHub Discussions). Пусто — блок комментариев скрыт.
   # Значения берутся на https://giscus.app после установки приложения Giscus в репозиторий
