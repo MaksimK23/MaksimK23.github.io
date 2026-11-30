@@ -27,7 +27,7 @@
     {{- if not $fdesc -}}{{- $fdesc = $first.Summary | plainify | htmlUnescape | truncate 220 -}}{{- end -}}
     <p class="featured-desc">{{ $fdesc }}</p>
     {{ with $t.source }}<p class="card-source"><span>Разбор видео</span>{{ . }}</p>{{ end }}
-    <a class="btn btn-primary featured-cta" href="{{ $first.RelPermalink }}">Читать · {{ $first.ReadingTime }} мин</a>
+    <a class="btn btn-primary featured-cta" href="{{ $first.RelPermalink }}">Читать · {{ partial "reading-time.html" $first }} мин</a>
   </div>
 </section>
 
@@ -82,7 +82,7 @@
     {{- $word := "статей" -}}
     {{- if and (eq $m10 1) (ne $m100 11) -}}{{- $word = "статья" -}}
     {{- else if and (ge $m10 2) (le $m10 4) (or (lt $m100 12) (gt $m100 14)) -}}{{- $word = "статьи" -}}{{- end -}}
-    <p class="about-stats">{{ $n }} {{ $word }} · {{ $m := 0 }}{{ range $pages }}{{ $m = add $m .ReadingTime }}{{ end }}{{ $m }} мин чтения · <a href="{{ with site.GetPage "/tags" }}{{ .RelPermalink }}{{ end }}">все темы</a></p>
+    <p class="about-stats">{{ $n }} {{ $word }} · {{ $m := 0 }}{{ range $pages }}{{ $m = add $m (partial "reading-time.html" .) }}{{ end }}{{ $m }} мин чтения · <a href="{{ with site.GetPage "/tags" }}{{ .RelPermalink }}{{ end }}">все темы</a></p>
   </div>
 </section>
 {{ end }}

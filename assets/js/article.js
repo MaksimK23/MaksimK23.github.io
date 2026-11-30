@@ -724,6 +724,9 @@ export function initArticle(prose, article) {
   var bar = document.querySelector('.progress span');
   var tocSide = document.querySelector('.toc-side');
   var firstBlock = prose.querySelector('h2.block-heading, h2[id]') || heads[0] || null;
+  var bibHead = Array.prototype.find.call(prose.querySelectorAll('h2, h3, h4'), function (h) {
+    return /Библиографический список|Список литературы/i.test(h.textContent);
+  });
   var leftEls = document.querySelectorAll('[data-time-left]');
   var data = {}; try { data = JSON.parse(document.getElementById('article-data').textContent); } catch (e) { }
   var total = data.minutes || 0;
@@ -733,8 +736,10 @@ export function initArticle(prose, article) {
     if (sheet && !sheet.hidden && innerWidth >= 1300) closeSheet(true);
     if (tocSide) tocSide.classList.toggle('is-shown', firstBlock ? firstBlock.getBoundingClientRect().top < innerHeight * 0.75 : window.scrollY > 240);
     var r = prose.getBoundingClientRect();
-    var span = r.height - innerHeight * 0.6;
-    var p = Math.min(1, Math.max(0, (-r.top + innerHeight * 0.2) / span));
+    var startTop = (firstBlock || prose).getBoundingClientRect().top;
+    var endTop = bibHead ? bibHead.getBoundingClientRect().top : r.bottom;
+    var span = Math.max(1, endTop - startTop - innerHeight * 0.35);
+    var p = Math.min(1, Math.max(0, (-startTop + innerHeight * 0.2) / span));
     if (bar) bar.style.transform = 'scaleX(' + p + ')';
     var left = Math.ceil(total * (1 - p));
     var txt = p >= 0.99 ? 'дочитано' : (p < 0.01 ? total + ' мин' : 'осталось ' + left + ' мин');
@@ -762,9 +767,6 @@ export function initArticle(prose, article) {
   onScroll();
 
   /* ═════════ Сноски на литературу: всплывающее окно при наведении ═════════ */
-  var bibHead = Array.prototype.find.call(prose.querySelectorAll('h2, h3, h4'), function (h) {
-    return /Библиографический список|Список литературы/i.test(h.textContent);
-  });
   var bibList = null;
   if (bibHead) {
     var sib = bibHead.nextElementSibling;

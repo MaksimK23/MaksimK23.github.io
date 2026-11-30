@@ -20,7 +20,7 @@
 {{ else if and .IsPage .File (eq .Section "articles") }}
   {{ $name := .File.ContentBaseName }}
   {{ $tags := slice }}{{ range .GetTerms "tags" }}{{ $tags = $tags | append .LinkTitle }}{{ end }}
-  {{ $job := dict "title" .Title "date" (.Date | time.Format ":date_long") "minutes" .ReadingTime "tags" $tags "site" site.Title }}
+  {{ $job := dict "title" .Title "date" (.Date | time.Format ":date_long") "minutes" (partial "reading-time.html" .) "tags" $tags "site" site.Title }}
   {{ $r := resources.FromString (printf "og/%s.json" $name) ($job | jsonify) }}{{ $r.Publish }}
   {{ $img = printf "og/%s.png?v=%s" $name (substr (md5 ($job | jsonify)) 0 8) }}
 {{ end }}

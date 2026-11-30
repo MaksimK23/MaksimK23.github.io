@@ -1,0 +1,7 @@
+{{- $raw := .RawContent -}}
+{{- $raw = $raw | replaceRE `(?s)^.*?(##\s+Блок\s+1\b)` `$1` -}}
+{{- $raw = $raw | replaceRE `(?s)\n#{2,4}\s+(?:Библиографический список|Список литературы).*$` `` -}}
+{{- $words := $raw | plainify | countwords -}}
+{{- $mins := int (math.Ceil (div (float $words) 200.0)) -}}
+{{- if lt $mins 1 -}}{{- $mins = 1 -}}{{- end -}}
+{{- return $mins -}}

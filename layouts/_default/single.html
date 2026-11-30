@@ -15,7 +15,7 @@
   <span data-pagefind-filter="Год" hidden>{{ .Date.Format "2006" }}</span>
   {{ range .GetTerms "tags" }}<span data-pagefind-filter="Тема" hidden>{{ .LinkTitle }}</span>{{ end }}
   <span data-pagefind-meta="Дата" hidden>{{ .Date | time.Format ":date_long" }}</span>
-  <span data-pagefind-meta="Чтение" hidden>{{ .ReadingTime }} мин</span>
+  <span data-pagefind-meta="Чтение" hidden>{{ partial "reading-time.html" . }} мин</span>
   <header class="article-head">
     {{ partial "meta.html" . }}
     <h1>{{ .Title }}</h1>
@@ -45,7 +45,7 @@
       <div class="related-grid">
         {{ range . }}
         <a class="related-card" href="{{ .RelPermalink }}">
-          <span class="meta">{{ .Date | time.Format ":date_long" }} · {{ .ReadingTime }} мин</span>
+          <span class="meta">{{ .Date | time.Format ":date_long" }} · {{ partial "reading-time.html" . }} мин</span>
           <strong>{{ .Title }}</strong>
         </a>
         {{ end }}
@@ -89,5 +89,5 @@
   </div>
 </div>
 
-<script type="application/json" id="article-data">{{ dict "words" .WordCount "minutes" .ReadingTime | jsonify | safeJS }}</script>
+<script type="application/json" id="article-data">{{ dict "words" .WordCount "minutes" (partial "reading-time.html" .) | jsonify | safeJS }}</script>
 {{ end }}

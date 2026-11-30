@@ -22,7 +22,7 @@
           <a href="{{ .RelPermalink }}">{{ .Title }}</a>
           <span class="archive-meta">
             <span class="archive-fmt">{{ cond (eq $fmt "Разбор видео") "Видео" (cond (eq $fmt "Анализ документа") "Документ" "Статья") }}</span>
-            <span>{{ .ReadingTime }} мин</span>
+            <span>{{ partial "reading-time.html" . }} мин</span>
           </span>
         </li>
         {{ end }}
