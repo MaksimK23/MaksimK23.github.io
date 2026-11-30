@@ -1,6 +1,7 @@
 {{ define "main" }}
 {{ $pages := (where site.RegularPages "Section" "articles").ByDate.Reverse }}
-{{- $months := dict "01" "Январь" "02" "Февраль" "03" "Март" "04" "Апрель" "05" "Май" "06" "Июнь" "07" "Июль" "08" "Август" "09" "Сентябрь" "10" "Октябрь" "11" "Ноябрь" "12" "Декабрь" -}}
+{{- $months := dict "01" "Январь" "02" "Февраль" "03" "Март" "04" "Апрель" "05" "Май" "06" "Июнь" "07" "Июль" "08"
+"Август" "09" "Сентябрь" "10" "Октябрь" "11" "Ноябрь" "12" "Декабрь" -}}
 <section class="wrap hero hero-sm">
   <p class="eyebrow">Хронология</p>
   <h1>Архив статей</h1>
@@ -21,7 +22,8 @@
           <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format "02 Jan" }}</time>
           <a href="{{ .RelPermalink }}">{{ .Title }}</a>
           <span class="archive-meta">
-            <span class="archive-fmt">{{ cond (eq $fmt "Разбор видео") "Видео" (cond (eq $fmt "Анализ документа") "Документ" "Статья") }}</span>
+            <span class="archive-fmt">{{ cond (eq $fmt "Разбор видео") "Видео" (cond (eq $fmt "Анализ документа")
+              "Документ" "Статья") }}</span>
             <span>{{ partial "reading-time.html" . }} мин</span>
           </span>
         </li>

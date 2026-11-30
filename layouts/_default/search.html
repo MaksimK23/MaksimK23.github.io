@@ -38,12 +38,17 @@
     var q = params.get('q');
     if (q) ui.triggerSearch(q);
     var root = document.getElementById('search');
-    root.addEventListener('input', function (e) {
-      if (!e.target.classList.contains('pagefind-ui__search-input')) return;
-      var val = e.target.value.trim();
+    function syncQuery(val) {
       var url = new URL(location.href);
       if (val) url.searchParams.set('q', val); else url.searchParams.delete('q');
       history.replaceState(null, '', url.pathname + url.search);
+    }
+    root.addEventListener('input', function (e) {
+      if (!e.target.classList.contains('pagefind-ui__search-input')) return;
+      syncQuery(e.target.value.trim());
+    });
+    root.addEventListener('click', function (e) {
+      if (e.target.closest('.pagefind-ui__search-clear')) syncQuery('');
     });
     setTimeout(function () {
       var inp = root.querySelector('.pagefind-ui__search-input');
