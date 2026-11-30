@@ -19,10 +19,15 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import pathlib
 import re
 import sys
+import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
+from xml.sax.saxutils import escape as xml_escape
 
 # ───────── MPEG-2 Layer III (24 kHz, 48 kbps, mono) утилиты ─────────
 # edge-tts по умолчанию отдаёт audio-24khz-48kbitrate-mono-mp3:
@@ -372,6 +377,169 @@ def merge_adjacent_text_segments(segments: list[Segment], max_chars: int = 3200)
     return merged
 
 
+# ───────── Синтез через официальный Azure Speech REST API (Free F0 / Standard) ─────────
+
+def synth_azure_chunk(
+    text: str,
+    voice: str,
+    key: str,
+    region: str,
+    rate: str = "0%",
+    retries: int = 6,
+) -> bytes:
+    url = f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1"
+    escaped = xml_escape(text)
+    if rate and rate != "0%":
+        inner = f"<prosody rate='{rate}'>{escaped}</prosody>"
+    else:
+        inner = escaped
+    ssml = (
+        "<speak version='1.0' xml:lang='ru-RU'>"
+        f"<voice xml:lang='ru-RU' name='{voice}'>{inner}</voice>"
+        "</speak>"
+    ).encode("utf-8")
+
+    headers = {
+        "Ocp-Apim-Subscription-Key": key,
+        "Content-Type": "application/ssml+xml",
+        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+        "User-Agent": "krasny-kaban-tts/1.0",
+    }
+
+    for attempt in range(1, retries + 1):
+        req = urllib.request.Request(url, data=ssml, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = resp.read()
+                if not data:
+                    raise RuntimeError("Empty audio response from Azure Speech")
+                return data
+        except urllib.error.HTTPError as err:
+            body = err.read().decode("utf-8", errors="ignore")[:200]
+            if err.code in (401, 403):
+                raise RuntimeError(f"Azure Speech auth error ({err.code}): проверьте AZURE_SPEECH_KEY и AZURE_SPEECH_REGION ({region}). {body}") from err
+            if attempt == retries:
+                raise RuntimeError(f"Azure Speech HTTP {err.code}: {body}") from err
+            wait = 6.0 * attempt if err.code == 429 else 2.5 * attempt
+            print(f"    Azure HTTP {err.code}, повтор {attempt}/{retries} через {wait:.0f}с...", flush=True)
+            time.sleep(wait)
+        except Exception as exc:
+            if attempt == retries:
+                raise RuntimeError(f"Azure Speech error: {exc}") from exc
+            wait = 2.5 * attempt
+            print(f"    Повтор {attempt}/{retries} через {wait:.0f}с ({type(exc).__name__})", flush=True)
+            time.sleep(wait)
+    return b""
+
+
+def build_audio_azure(
+    md_path: pathlib.Path,
+    out_dir: pathlib.Path,
+    voice: str,
+    quote_voice: str,
+    key: str,
+    region: str,
+    delay_sec: float = 3.1,
+) -> None:
+    if not key:
+        print("Ошибка: не задан ключ AZURE_SPEECH_KEY (передайте --azure-key или переменную окружения AZURE_SPEECH_KEY).", file=sys.stderr)
+        sys.exit(1)
+
+    meta, raw_segments = extract_segments(md_path)
+    segments = merge_adjacent_text_segments(raw_segments, max_chars=3600)
+    slug = meta.get("slug") or md_path.stem
+    title = meta.get("title") or slug
+
+    total_chars = sum(len(s.text) for s in segments)
+    chapters_preview = [s.chapter_title for s in segments if s.chapter_title]
+    print(f"Статья: {title}")
+    print(f"Slug:   {slug}")
+    print(f"Движок: Azure Speech REST API ({region}, голос {voice})")
+    print(f"Сегментов: {len(segments)} (было {len(raw_segments)}), символов: {total_chars:,}")
+    print(f"Глав: {len(chapters_preview)}")
+    for ch in chapters_preview:
+        print(f"  - {ch}")
+
+    cache_dir = out_dir.parent.parent / ".cache" / "audio-azure" / slug
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    jobs: list[tuple[int, str, str, str]] = []  # (seg_idx, text, voice, rate)
+    for idx, seg in enumerate(segments):
+        parts = split_long_text(seg.text, max_chars=3600)
+        if seg.kind == "quote":
+            v, rate = quote_voice, "-4%"
+        elif seg.kind in ("intro", "chapter", "subhead"):
+            v, rate = voice, "-2%"
+        else:
+            v, rate = voice, "0%"
+        for p in parts:
+            jobs.append((idx, p, v, rate))
+
+    print(f"Запуск синтеза {len(jobs)} фрагментов через Azure Speech (пауза {delay_sec}с для Free F0)...", flush=True)
+    seg_audio: list[bytearray] = [bytearray() for _ in segments]
+
+    for j_idx, (seg_idx, text, v, rate) in enumerate(jobs, 1):
+        cache_key = hashlib.sha1(f"azure|{v}|{rate}|{text}".encode("utf-8")).hexdigest()[:16]
+        cache_file = cache_dir / f"{cache_key}.mp3"
+        if cache_file.exists() and cache_file.stat().st_size > 200:
+            data = cache_file.read_bytes()
+        else:
+            data = synth_azure_chunk(text, v, key, region, rate=rate)
+            cache_file.write_bytes(data)
+            if j_idx < len(jobs) and delay_sec > 0:
+                time.sleep(delay_sec)
+        seg_audio[seg_idx].extend(data)
+        if j_idx % 5 == 0 or j_idx == len(jobs):
+            print(f"  Прогресс: {j_idx}/{len(jobs)} ({j_idx * 100 // len(jobs)}%)", flush=True)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    mp3_path = out_dir / f"{slug}.mp3"
+    json_path = out_dir / f"{slug}.json"
+
+    final_mp3 = bytearray()
+    current_sec = 0.0
+    chapters: list[dict[str, object]] = []
+
+    for seg, audio_bytes in zip(segments, seg_audio):
+        if seg.pause_before > 0:
+            sil = make_silence(seg.pause_before)
+            final_mp3.extend(sil)
+            current_sec += mp3_duration_seconds(sil)
+
+        if seg.chapter_title:
+            chapters.append({
+                "title": seg.chapter_title,
+                "start": round(current_sec, 2),
+            })
+
+        final_mp3.extend(audio_bytes)
+        current_sec += mp3_duration_seconds(bytes(audio_bytes))
+
+        if seg.pause_after > 0:
+            sil = make_silence(seg.pause_after)
+            final_mp3.extend(sil)
+            current_sec += mp3_duration_seconds(sil)
+
+    mp3_path.write_bytes(final_mp3)
+
+    meta_out = {
+        "slug": slug,
+        "title": title,
+        "voice": voice,
+        "duration": round(current_sec, 1),
+        "sizeBytes": len(final_mp3),
+        "chapters": chapters,
+    }
+    json_path.write_text(json.dumps(meta_out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    mins = int(current_sec // 60)
+    secs = int(current_sec % 60)
+    size_mb = len(final_mp3) / (1024 * 1024)
+    print(f"\nГотово!")
+    print(f"  MP3:  {mp3_path} ({size_mb:.2f} МБ, длительность {mins}:{secs:02d})")
+    print(f"  JSON: {json_path} (глав: {len(chapters)})")
+
+
 # ───────── Синтез через локальный Piper TTS + LAME MP3 ─────────
 
 def build_audio_piper(
@@ -639,12 +807,15 @@ async def build_audio(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Генератор аудиоверсии статьи в формате подкаста")
     parser.add_argument("article", type=pathlib.Path, help="Путь к Markdown-файлу статьи")
-    parser.add_argument("--engine", choices=["piper", "edge"], default="piper", help="Движок TTS (по умолчанию: piper — локальный)")
+    parser.add_argument("--engine", choices=["azure", "piper", "edge"], default="azure", help="Движок TTS (azure, piper, edge)")
     parser.add_argument("--out-dir", type=pathlib.Path, default=pathlib.Path("static/audio"), help="Папка вывода")
+    parser.add_argument("--azure-key", default=os.environ.get("AZURE_SPEECH_KEY", ""), help="Ключ Azure Speech (или env AZURE_SPEECH_KEY)")
+    parser.add_argument("--azure-region", default=os.environ.get("AZURE_SPEECH_REGION", "westeurope"), help="Регион Azure Speech (напр. westeurope, eastus)")
+    parser.add_argument("--azure-delay", type=float, default=3.1, help="Пауза между запросами Azure в сек (3.1 для Free F0)")
     parser.add_argument("--piper-model", default="ru_RU-dmitri-medium", help="Имя модели Piper TTS")
     parser.add_argument("--piper-dir", type=pathlib.Path, default=pathlib.Path(".cache/piper"), help="Папка с моделями Piper")
-    parser.add_argument("--voice", default="ru-RU-DmitryNeural", help="Основной голос Edge TTS")
-    parser.add_argument("--quote-voice", default="ru-RU-DmitryNeural", help="Голос для цитат (Edge TTS)")
+    parser.add_argument("--voice", default="ru-RU-DmitryNeural", help="Основной голос (Azure / Edge TTS)")
+    parser.add_argument("--quote-voice", default="ru-RU-DmitryNeural", help="Голос для цитат (Azure / Edge TTS)")
     parser.add_argument("--concurrency", type=int, default=1, help="Число одновременных запросов к Edge TTS")
     parser.add_argument("--dry-run", action="store_true", help="Только проверить очистку текста без синтеза")
     args = parser.parse_args()
@@ -668,6 +839,18 @@ def main() -> None:
         print("\n--- Пример первых 6 очищенных сегментов ---")
         for seg in segments[:6]:
             print(f"[{seg.kind}] {seg.text[:220]}{'...' if len(seg.text) > 220 else ''}")
+        return
+
+    if args.engine == "azure":
+        build_audio_azure(
+            md_path=args.article,
+            out_dir=args.out_dir,
+            voice=args.voice,
+            quote_voice=args.quote_voice,
+            key=args.azure_key,
+            region=args.azure_region,
+            delay_sec=args.azure_delay,
+        )
         return
 
     if args.engine == "piper":

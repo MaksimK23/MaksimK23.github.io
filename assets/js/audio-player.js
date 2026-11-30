@@ -60,7 +60,7 @@ function cleanSpeechText(raw) {
 
 function cleanHeadingForSpeech(raw) {
   var t = cleanSpeechText(raw);
-  var m = t.match(/^Блок\s+(\d+)\s*[:.—–-]\s*(.+)$/i);
+  var m = t.match(/^Блок\s+(\d+)\s*[:.—–-]?\s*(.+)$/i);
   if (m) return { display: m[1] + '. ' + m[2].trim(), spoken: 'Глава ' + m[1] + '. ' + m[2].trim() + '.' };
   return { display: t, spoken: t };
 }
@@ -85,7 +85,9 @@ function extractTtsSegments(prose, articleTitle) {
 
     var tag = node.tagName;
     if (tag === 'H2' || tag === 'H3' || tag === 'H4') {
-      var rawH = node.textContent || '';
+      var hClone = node.cloneNode(true);
+      hClone.querySelectorAll('.h-anchor').forEach(function (rm) { rm.remove(); });
+      var rawH = hClone.textContent || '';
       if (/Библиографический\s+список|Список\s+литературы/i.test(rawH)) break;
       if (/Структурная\s+карта/i.test(rawH)) {
         skipUntilNextHeading = true;
