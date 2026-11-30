@@ -1,0 +1,89 @@
+# Генерация полной MP3-аудиоверсии статьи через Microsoft Edge TTS
+# и публикация файла в GitHub Release (тег "audio") + артефакт сборки.
+name: Генерация аудиоверсии (Edge TTS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      article:
+        description: "Путь к Markdown-файлу статьи"
+        required: true
+        default: "content/articles/classes-and-proletariat-in-2026-analysis.md"
+        type: string
+      voice:
+        description: "Голос Microsoft Edge TTS"
+        required: true
+        default: "ru-RU-DmitryNeural"
+        type: choice
+        options:
+          - ru-RU-DmitryNeural
+          - ru-RU-SvetlanaNeural
+      concurrency:
+        description: "Число одновременных потоков синтеза (1-3)"
+        required: true
+        default: "2"
+        type: string
+      publish_release:
+        description: "Загрузить MP3 в GitHub Release (тег audio)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Установка edge-tts
+        run: python -m pip install --upgrade edge-tts
+
+      - name: Синтез MP3 и таймкодов глав
+        run: |
+          python -X utf8 -u scripts/generate-audio.py "${{ inputs.article }}" \
+            --engine edge \
+            --voice "${{ inputs.voice }}" \
+            --quote-voice "${{ inputs.voice }}" \
+            --concurrency "${{ inputs.concurrency }}" \
+            --out-dir dist-audio
+
+      - name: Список сгенерированных файлов
+        id: files
+        run: |
+          ls -lh dist-audio/
+          MP3=$(ls dist-audio/*.mp3 | head -n 1)
+          JSON=$(ls dist-audio/*.json | head -n 1)
+          SLUG=$(basename "$MP3" .mp3)
+          echo "mp3=$MP3" >> "$GITHUB_OUTPUT"
+          echo "json=$JSON" >> "$GITHUB_OUTPUT"
+          echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
+
+      - name: Загрузка артефакта (для быстрого прослушивания)
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-${{ steps.files.outputs.slug }}
+          path: dist-audio/
+          retention-days: 14
+
+      - name: Публикация MP3 в GitHub Release (тег audio)
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view audio >/dev/null 2>&1; then
+            gh release create audio \
+              --title "Аудиоверсии статей" \
+              --notes "MP3-файлы аудиоверсий статей сайта «Красный Кабан»."
+          fi
+          gh release upload audio "${{ steps.files.outputs.mp3 }}" "${{ steps.files.outputs.json }}" --clobber
+          echo "### Аудиоверсия готова" >> "$GITHUB_STEP_SUMMARY"
+          echo "- MP3: https://github.com/${{ github.repository }}/releases/download/audio/${{ steps.files.outputs.slug }}.mp3" >> "$GITHUB_STEP_SUMMARY"
+          echo "- JSON: https://github.com/${{ github.repository }}/releases/download/audio/${{ steps.files.outputs.slug }}.json" >> "$GITHUB_STEP_SUMMARY"

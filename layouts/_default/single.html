@@ -22,6 +22,7 @@
     {{ with .Description }}<p class="article-lede">{{ . }}</p>{{ end }}
     {{ partial "tags.html" . }}
     <div data-pagefind-ignore>{{ partial "share.html" . }}</div>
+    {{ partial "audio-player.html" . }}
   </header>
 
   <div class="prose">
