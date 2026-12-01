@@ -101,6 +101,7 @@ function extractTtsSegments(prose, articleTitle) {
   }
 
   var skipUntilNextHeading = false;
+  var currentSubhead = '';
   var children = Array.prototype.slice.call(prose.children);
 
   for (var i = 0; i < children.length; i++) {
@@ -120,6 +121,7 @@ function extractTtsSegments(prose, articleTitle) {
       skipUntilNextHeading = false;
       var hInfo = parseHeadingNode(node);
       if (!hInfo.spoken) continue;
+      currentSubhead = hInfo.display;
       if (tag === 'H2' || tag === 'H3') {
         chapters.push({
           title: hInfo.display,
@@ -137,7 +139,13 @@ function extractTtsSegments(prose, articleTitle) {
     if (tag === 'BLOCKQUOTE') {
       var qLabel = '';
       var headSpan = node.querySelector('.quote-head > span');
-      if (headSpan) qLabel = cleanSpeechText(headSpan.textContent || '');
+      if (headSpan) {
+        qLabel = cleanSpeechText(headSpan.textContent || '');
+      } else if (/Обращение\s+в\s+редакцию/i.test(currentSubhead)) {
+        qLabel = 'Обращение читателя';
+      } else {
+        qLabel = 'Цитата из литературы';
+      }
       var qClone = node.cloneNode(true);
       qClone.querySelectorAll('.quote-head, .quote-time, .quote-more, .fn-ref, .h-anchor, mjx-container, .MathJax, script, style, sup').forEach(function (rm) {
         rm.remove();
@@ -147,8 +155,7 @@ function extractTtsSegments(prose, articleTitle) {
       });
       var qBody = cleanSpeechText(qClone.textContent || '');
       if (qBody.length > 1) {
-        var spokenQ = qLabel ? (qLabel + '. ' + qBody) : qBody;
-        segments.push({ text: spokenQ, el: node, kind: 'quote' });
+        segments.push({ text: qBody, prefix: qLabel ? (qLabel + '.') : '', el: node, kind: 'quote' });
       }
       continue;
     }
@@ -228,6 +235,8 @@ export function initAudioPlayer(prose, article) {
   var chaptersCount = root.querySelector('[data-ap-chapters-count]');
   var chaptersPanel = root.querySelector('[data-ap-chapters]');
   var chapterList = root.querySelector('[data-ap-chapter-list]');
+  var hintEl = root.querySelector('[data-ap-hint]');
+  var hintCloseBtn = root.querySelector('[data-ap-hint-close]');
   var statusEl = root.querySelector('[data-ap-status]');
 
   // Элементы плавающего мини-плеера
@@ -698,12 +707,66 @@ export function initAudioPlayer(prose, article) {
     var speaking = false;
     var paused = false;
     var activeEl = null;
+    var speakToken = 0;
+    var curSentIdx = 0;
     var selectedVoiceName = '';
     var storageVoiceKey = 'kk_ap_voice';
+    var storageHintKey = 'kk_ap_edge_hint_closed';
     try { selectedVoiceName = localStorage.getItem(storageVoiceKey) || ''; } catch (e) {}
+
+    function splitSentences(seg) {
+      var parts = [];
+      if (seg.prefix) parts.push(seg.prefix);
+      var raw = String(seg.text || '').trim();
+      if (!raw) return parts;
+      var matches = raw.match(/[^.!?…]+(?:[.!?…]+[»"”)]*|$)/g);
+      if (!matches) {
+        parts.push(raw);
+        return parts;
+      }
+      var buf = '';
+      for (var i = 0; i < matches.length; i++) {
+        var chunk = matches[i].trim();
+        if (!chunk) continue;
+        // Не дробим слишком короткие обрывки (например инициалы «В. И.»)
+        if (buf && (buf.length < 28 || /\b[А-ЯЁA-Z]\.$/.test(buf))) {
+          buf += ' ' + chunk;
+        } else {
+          if (buf) parts.push(buf);
+          buf = chunk;
+        }
+      }
+      if (buf) parts.push(buf);
+      return parts.length ? parts : [raw];
+    }
+
+    function hasNaturalRussianVoice(ruVoices) {
+      return ruVoices.some(function (v) {
+        return /Dmitry.*Online|Дмитрий.*Online|Svetlana.*Online|Светлана.*Online|Natural/i.test(v.name);
+      });
+    }
+
+    function updateEdgeHint(ruVoices) {
+      if (!hintEl) return;
+      var dismissed = false;
+      try { dismissed = localStorage.getItem(storageHintKey) === '1'; } catch (e) {}
+      if (dismissed || hasNaturalRussianVoice(ruVoices)) {
+        hintEl.hidden = true;
+      } else {
+        hintEl.hidden = false;
+      }
+    }
+
+    if (hintCloseBtn && hintEl) {
+      hintCloseBtn.addEventListener('click', function () {
+        hintEl.hidden = true;
+        try { localStorage.setItem(storageHintKey, '1'); } catch (e) {}
+      });
+    }
 
     function populateVoices() {
       var ru = (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^ru/i.test(v.lang); });
+      updateEdgeHint(ru);
       var selects = [voiceSelect, miniVoiceSelect].filter(Boolean);
       if (ru.length < 2) {
         selects.forEach(function (s) { s.hidden = true; });
@@ -736,7 +799,7 @@ export function initAudioPlayer(prose, article) {
       if (voiceSelect) voiceSelect.value = newVal;
       if (miniVoiceSelect) miniVoiceSelect.value = newVal;
       try { localStorage.setItem(storageVoiceKey, selectedVoiceName); } catch (e) {}
-      if (speaking && !paused) speakFrom(curIdx, false);
+      // Новый голос применится со следующего предложения без скачка по абзацам
     }
     if (voiceSelect) voiceSelect.addEventListener('change', function () { onVoiceChange(voiceSelect.value); });
     if (miniVoiceSelect) miniVoiceSelect.addEventListener('change', function () { onVoiceChange(miniVoiceSelect.value); });
@@ -786,7 +849,35 @@ export function initAudioPlayer(prose, article) {
       highlightChapterInBoth(chIdx);
     }
 
+    function speakSentence(seg, sentences, sIdx, myToken) {
+      if (myToken !== speakToken || !speaking || paused) return;
+      if (sIdx >= sentences.length) {
+        speakFrom(curIdx + 1, false);
+        return;
+      }
+      curSentIdx = sIdx;
+      var utt = new SpeechSynthesisUtterance(sentences[sIdx]);
+      utt.lang = 'ru-RU';
+      utt.rate = currentSpeed();
+      var voice = getActiveVoice();
+      if (voice) utt.voice = voice;
+
+      utt.onend = function () {
+        if (myToken !== speakToken) return;
+        if (speaking && !paused) speakSentence(seg, sentences, sIdx + 1, myToken);
+      };
+      utt.onerror = function (ev) {
+        if (myToken !== speakToken) return;
+        if (ev.error === 'interrupted' || ev.error === 'canceled') return;
+        speaking = false;
+        setPlayingUI(false);
+      };
+      window.speechSynthesis.speak(utt);
+    }
+
     function speakFrom(idx, forceScroll) {
+      speakToken += 1;
+      var myToken = speakToken;
       window.speechSynthesis.cancel();
       clearHighlight();
       if (idx < 0) idx = 0;
@@ -800,6 +891,7 @@ export function initAudioPlayer(prose, article) {
         return;
       }
       curIdx = idx;
+      curSentIdx = 0;
       hasStarted = true;
       speaking = true;
       paused = false;
@@ -816,21 +908,8 @@ export function initAudioPlayer(prose, article) {
         scrollToTarget(activeEl, !!forceScroll);
       }
 
-      var utt = new SpeechSynthesisUtterance(seg.text);
-      utt.lang = 'ru-RU';
-      utt.rate = currentSpeed();
-      var voice = getActiveVoice();
-      if (voice) utt.voice = voice;
-
-      utt.onend = function () {
-        if (speaking && !paused) speakFrom(curIdx + 1, false);
-      };
-      utt.onerror = function (ev) {
-        if (ev.error === 'interrupted' || ev.error === 'canceled') return;
-        speaking = false;
-        setPlayingUI(false);
-      };
-      window.speechSynthesis.speak(utt);
+      var sentences = splitSentences(seg);
+      speakSentence(seg, sentences, 0, myToken);
     }
 
     function toggleTts() {
@@ -854,13 +933,14 @@ export function initAudioPlayer(prose, article) {
       speedIdx = (speedIdx + 1) % SPEEDS.length;
       updateSpeedUI();
       try { localStorage.setItem(storageSpeedKey, String(currentSpeed())); } catch (e) {}
-      if (speaking && !paused) speakFrom(curIdx, false);
+      // Не сбрасываем текущее предложение — новая скорость применится плавно со следующего предложения
     }
 
     playBtn.addEventListener('click', toggleTts);
     if (miniPlayBtn) miniPlayBtn.addEventListener('click', toggleTts);
     if (miniCloseBtn) {
       miniCloseBtn.addEventListener('click', function () {
+        speakToken += 1;
         speaking = false;
         paused = false;
         activeTextEl = null;

@@ -662,6 +662,36 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
 .ap-status { margin-top: .6rem; font-size: var(--text-xs); color: var(--muted); }
 .ap-status[hidden] { display: none; }
 
+.ap-hint {
+  margin-top: .7rem;
+  padding: .48rem .65rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: calc(var(--text-xs) * 0.94);
+  line-height: 1.4;
+  color: var(--muted);
+}
+.ap-hint[hidden] { display: none; }
+.ap-hint strong { color: var(--text); font-weight: 600; }
+.ap-hint-close {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+.ap-hint-close:hover { background: var(--border); color: var(--text); }
+
 /* Подсветка текущего абзаца в режиме браузерного TTS */
 .prose .is-speaking {
   background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
