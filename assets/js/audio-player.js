@@ -708,7 +708,9 @@ export function initAudioPlayer(prose, article) {
     var paused = false;
     var activeEl = null;
     var speakToken = 0;
+    var curSentences = [];
     var curSentIdx = 0;
+    var curCharIdx = 0;
     var selectedVoiceName = '';
     var storageVoiceKey = 'kk_ap_voice';
     var storageHintKey = 'kk_ap_edge_hint_closed';
@@ -720,24 +722,45 @@ export function initAudioPlayer(prose, article) {
       var raw = String(seg.text || '').trim();
       if (!raw) return parts;
       var matches = raw.match(/[^.!?…]+(?:[.!?…]+[»"”)]*|$)/g);
+      var base = [];
       if (!matches) {
-        parts.push(raw);
-        if (seg.suffix) parts.push(seg.suffix);
-        return parts;
-      }
-      var buf = '';
-      for (var i = 0; i < matches.length; i++) {
-        var chunk = matches[i].trim();
-        if (!chunk) continue;
-        // Не дробим слишком короткие обрывки (например инициалы «В. И.»)
-        if (buf && (buf.length < 28 || /\b[А-ЯЁA-Z]\.$/.test(buf))) {
-          buf += ' ' + chunk;
-        } else {
-          if (buf) parts.push(buf);
-          buf = chunk;
+        base.push(raw);
+      } else {
+        var buf = '';
+        for (var i = 0; i < matches.length; i++) {
+          var chunk = matches[i].trim();
+          if (!chunk) continue;
+          if (buf && (buf.length < 28 || /\b[А-ЯЁA-Z]\.$/.test(buf))) {
+            buf += ' ' + chunk;
+          } else {
+            if (buf) base.push(buf);
+            buf = chunk;
+          }
         }
+        if (buf) base.push(buf);
       }
-      if (buf) parts.push(buf);
+      // Длинные академические предложения (> 180 знаков) мягко делим по «; », « — » или «, »
+      for (var j = 0; j < base.length; j++) {
+        var s = base[j];
+        if (s.length <= 180) {
+          parts.push(s);
+          continue;
+        }
+        var rest = s;
+        while (rest.length > 180) {
+          var cut = -1;
+          var seps = ['; ', ' — ', ': ', ', '];
+          for (var k = 0; k < seps.length; k++) {
+            var pos = rest.lastIndexOf(seps[k], 170);
+            if (pos >= 60) { cut = pos + seps[k].length; break; }
+          }
+          if (cut < 0) cut = rest.lastIndexOf(' ', 170);
+          if (cut < 40) break;
+          parts.push(rest.slice(0, cut).trim());
+          rest = rest.slice(cut).trim();
+        }
+        if (rest) parts.push(rest);
+      }
       if (seg.suffix) parts.push(seg.suffix);
       return parts.length ? parts : [raw];
     }
@@ -801,7 +824,7 @@ export function initAudioPlayer(prose, article) {
       if (voiceSelect) voiceSelect.value = newVal;
       if (miniVoiceSelect) miniVoiceSelect.value = newVal;
       try { localStorage.setItem(storageVoiceKey, selectedVoiceName); } catch (e) {}
-      // Новый голос применится со следующего предложения без скачка по абзацам
+      if (speaking && !paused) applyLiveTtsSettings();
     }
     if (voiceSelect) voiceSelect.addEventListener('change', function () { onVoiceChange(voiceSelect.value); });
     if (miniVoiceSelect) miniVoiceSelect.addEventListener('change', function () { onVoiceChange(miniVoiceSelect.value); });
@@ -851,22 +874,39 @@ export function initAudioPlayer(prose, article) {
       highlightChapterInBoth(chIdx);
     }
 
-    function speakSentence(seg, sentences, sIdx, myToken) {
+    function speakSentence(seg, sentences, sIdx, myToken, charOffset) {
       if (myToken !== speakToken || !speaking || paused) return;
       if (sIdx >= sentences.length) {
         speakFrom(curIdx + 1, false);
         return;
       }
+      curSentences = sentences;
       curSentIdx = sIdx;
-      var utt = new SpeechSynthesisUtterance(sentences[sIdx]);
+      curCharIdx = charOffset || 0;
+
+      var fullText = sentences[sIdx];
+      var textToSpeak = (charOffset && charOffset > 0 && charOffset < fullText.length - 6)
+        ? fullText.slice(charOffset).trim()
+        : fullText;
+      if (!textToSpeak) {
+        speakSentence(seg, sentences, sIdx + 1, myToken, 0);
+        return;
+      }
+
+      var baseOffset = fullText.length - textToSpeak.length;
+      var utt = new SpeechSynthesisUtterance(textToSpeak);
       utt.lang = 'ru-RU';
       utt.rate = currentSpeed();
       var voice = getActiveVoice();
       if (voice) utt.voice = voice;
 
+      utt.onboundary = function (ev) {
+        if (myToken !== speakToken) return;
+        if (typeof ev.charIndex === 'number') curCharIdx = baseOffset + ev.charIndex;
+      };
       utt.onend = function () {
         if (myToken !== speakToken) return;
-        if (speaking && !paused) speakSentence(seg, sentences, sIdx + 1, myToken);
+        if (speaking && !paused) speakSentence(seg, sentences, sIdx + 1, myToken, 0);
       };
       utt.onerror = function (ev) {
         if (myToken !== speakToken) return;
@@ -875,6 +915,21 @@ export function initAudioPlayer(prose, article) {
         setPlayingUI(false);
       };
       window.speechSynthesis.speak(utt);
+    }
+
+    function applyLiveTtsSettings() {
+      if (!speaking || paused) return;
+      var seg = segments[curIdx];
+      if (!seg || !curSentences.length) return;
+      speakToken += 1;
+      var myToken = speakToken;
+      var resumeIdx = curSentIdx;
+      var resumeChar = curCharIdx;
+      window.speechSynthesis.cancel();
+      setTimeout(function () {
+        if (myToken !== speakToken || !speaking || paused) return;
+        speakSentence(seg, curSentences, resumeIdx, myToken, resumeChar);
+      }, 45);
     }
 
     function speakFrom(idx, forceScroll) {
@@ -894,6 +949,7 @@ export function initAudioPlayer(prose, article) {
       }
       curIdx = idx;
       curSentIdx = 0;
+      curCharIdx = 0;
       hasStarted = true;
       speaking = true;
       paused = false;
@@ -911,7 +967,11 @@ export function initAudioPlayer(prose, article) {
       }
 
       var sentences = splitSentences(seg);
-      speakSentence(seg, sentences, 0, myToken);
+      curSentences = sentences;
+      setTimeout(function () {
+        if (myToken !== speakToken || !speaking || paused) return;
+        speakSentence(seg, sentences, 0, myToken, 0);
+      }, 30);
     }
 
     function toggleTts() {
@@ -935,7 +995,7 @@ export function initAudioPlayer(prose, article) {
       speedIdx = (speedIdx + 1) % SPEEDS.length;
       updateSpeedUI();
       try { localStorage.setItem(storageSpeedKey, String(currentSpeed())); } catch (e) {}
-      // Не сбрасываем текущее предложение — новая скорость применится плавно со следующего предложения
+      if (speaking && !paused) applyLiveTtsSettings();
     }
 
     playBtn.addEventListener('click', toggleTts);
