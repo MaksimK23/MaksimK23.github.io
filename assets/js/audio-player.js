@@ -155,7 +155,7 @@ function extractTtsSegments(prose, articleTitle) {
       });
       var qBody = cleanSpeechText(qClone.textContent || '');
       if (qBody.length > 1) {
-        segments.push({ text: qBody, prefix: qLabel ? (qLabel + '.') : '', el: node, kind: 'quote' });
+        segments.push({ text: qBody, prefix: qLabel ? (qLabel + '.') : '', suffix: 'Конец цитаты.', el: node, kind: 'quote' });
       }
       continue;
     }
@@ -722,6 +722,7 @@ export function initAudioPlayer(prose, article) {
       var matches = raw.match(/[^.!?…]+(?:[.!?…]+[»"”)]*|$)/g);
       if (!matches) {
         parts.push(raw);
+        if (seg.suffix) parts.push(seg.suffix);
         return parts;
       }
       var buf = '';
@@ -737,6 +738,7 @@ export function initAudioPlayer(prose, article) {
         }
       }
       if (buf) parts.push(buf);
+      if (seg.suffix) parts.push(seg.suffix);
       return parts.length ? parts : [raw];
     }
 
