@@ -428,10 +428,12 @@ export function initArticle(prose, article) {
   }
 
   /* ═════════ Цитаты из видео и документов: карточки, таймкод/страница, сворачивание ═════════ */
-  var quoteTailRe = /\s*\[(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?)\](\s*(?:\[\d+\])?\s*\.?\s*)$/;
+  var tsPartSrc = '\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*[—–-]\\s*\\d{1,2}:\\d{2}(?::\\d{2})?)?';
+  var quoteTailRe = new RegExp('\\s*\\[(' + tsPartSrc + '(?:\\s*[;,]\\s*' + tsPartSrc + ')*)\\](\\s*(?:\\[\\d+\\])?\\s*\\.?\\s*)$');
   var quotePageRe = /\s*\[([Сс]тр\.?\s*(\d+)(?:\s*[—–-]\s*\d+)?)\](\s*(?:\[\d+\])?\s*\.?\s*)$/;
+  var quoteLinkRe = new RegExp('^' + tsPartSrc + '(?:\\s*[;,]\\s*' + tsPartSrc + ')*$');
   prose.querySelectorAll('blockquote').forEach(function (bq) {
-    var link = Array.prototype.find.call(bq.querySelectorAll('a'), function (a) { return /^\d{1,2}:\d{2}(:\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(:\d{2})?)?$/.test(a.textContent.trim()); });
+    var link = Array.prototype.find.call(bq.querySelectorAll('a'), function (a) { return quoteLinkRe.test(a.textContent.trim()); });
     var timeEl = null;
     var quoteLabel = 'Цитата из видео';
     if (link) {
@@ -453,28 +455,37 @@ export function initArticle(prose, article) {
       var m = lastText && lastText.nodeValue.match(quoteTailRe);
       var pm = !m && lastText && lastText.nodeValue.match(quotePageRe);
       if (m) {
-        var rangeText = m[1];
+        var ranges = m[1].split(/\s*[;,]\s*/).filter(Boolean);
         var trailing = m[2] ? m[2].trim() : '';
         if (trailing === '.') trailing = '';
         lastText.nodeValue = lastText.nodeValue.slice(0, m.index) + (trailing ? ' ' + trailing : '');
-        if (mainVideo) {
-          var startStr = rangeText.split(/[—–-]/)[0].trim();
-          var startSec = toSec(startStr);
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'quote-time';
-          btn.textContent = rangeText;
-          btn.title = 'Смотреть этот фрагмент видео';
-          btn.setAttribute('aria-label', 'Смотреть с ' + startStr);
-          btn.addEventListener('click', (function (sec) {
-            return function () { startVideo(mainVideo, sec, false); };
-          })(startSec));
-          timeEl = btn;
-        } else {
+        var makeQuoteTimeEl = function (rangeText) {
+          if (mainVideo) {
+            var startStr = rangeText.split(/[—–-]/)[0].trim();
+            var startSec = toSec(startStr);
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'quote-time';
+            btn.textContent = rangeText;
+            btn.title = 'Смотреть этот фрагмент видео';
+            btn.setAttribute('aria-label', 'Смотреть с ' + startStr);
+            btn.addEventListener('click', (function (sec) {
+              return function () { startVideo(mainVideo, sec, false); };
+            })(startSec));
+            return btn;
+          }
           var span = document.createElement('span');
           span.className = 'quote-time';
           span.textContent = rangeText;
-          timeEl = span;
+          return span;
+        };
+        if (ranges.length === 1) {
+          timeEl = makeQuoteTimeEl(ranges[0]);
+        } else {
+          var wrapTimes = document.createElement('span');
+          wrapTimes.className = 'quote-times';
+          ranges.forEach(function (r) { wrapTimes.appendChild(makeQuoteTimeEl(r)); });
+          timeEl = wrapTimes;
         }
       } else if (pm) {
         quoteLabel = 'Цитата из документа';
@@ -552,8 +563,8 @@ export function initArticle(prose, article) {
 
   /* ═════════ Временные отметки в тексте [MM:SS] / [HH:MM:SS — HH:MM:SS] → перемотка ═════════ */
   if (mainVideo) {
-    var tsRe = /\[(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?)\]/g;
-    var tsExactRe = /^\[(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?)\]$/;
+    var tsRe = new RegExp('\\[(' + tsPartSrc + '(?:\\s*[;,]\\s*' + tsPartSrc + ')*)\\]', 'g');
+    var tsExactRe = new RegExp('^\\[(' + tsPartSrc + '(?:\\s*[;,]\\s*' + tsPartSrc + ')*)\\]$');
     var makeTsBtn = function (rangeText) {
       var startStr = rangeText.split(/[—–-]/)[0].trim();
       var startSec = toSec(startStr);
@@ -568,10 +579,20 @@ export function initArticle(prose, article) {
       })(startSec));
       return btn;
     };
+    var makeTsNodes = function (rawRanges) {
+      var parts = rawRanges.split(/\s*[;,]\s*/).filter(Boolean);
+      if (parts.length === 1) return makeTsBtn(parts[0]);
+      var frag = document.createDocumentFragment();
+      parts.forEach(function (part, idx) {
+        if (idx > 0) frag.appendChild(document.createTextNode(' '));
+        frag.appendChild(makeTsBtn(part));
+      });
+      return frag;
+    };
     prose.querySelectorAll('code').forEach(function (code) {
       if (code.closest('pre, a, button, .block-heading, .block-time, .quote-head, .structure-map')) return;
       var m = code.textContent.trim().match(tsExactRe);
-      if (m) code.replaceWith(makeTsBtn(m[1]));
+      if (m) code.replaceWith(makeTsNodes(m[1]));
     });
     var walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
@@ -593,7 +614,7 @@ export function initArticle(prose, article) {
       var m;
       while ((m = tsRe.exec(text)) !== null) {
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-        frag.appendChild(makeTsBtn(m[1]));
+        frag.appendChild(makeTsNodes(m[1]));
         last = m.index + m[0].length;
       }
       if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
