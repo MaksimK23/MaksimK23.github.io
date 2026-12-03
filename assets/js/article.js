@@ -563,7 +563,7 @@ export function initArticle(prose, article) {
 
   /* ═════════ Временные отметки в тексте [MM:SS] / [HH:MM:SS — HH:MM:SS] → перемотка ═════════ */
   if (mainVideo) {
-    var tsRe = new RegExp('\\[(' + tsPartSrc + '(?:\\s*[;,]\\s*' + tsPartSrc + ')*)\\]', 'g');
+    var tsRe = new RegExp('([(\u00ab]?)\\[(' + tsPartSrc + '(?:\\s*[;,]\\s*' + tsPartSrc + ')*)\\]([)\u00bb.,;:!?]*)', 'g');
     var tsExactRe = new RegExp('^\\[(' + tsPartSrc + '(?:\\s*[;,]\\s*' + tsPartSrc + ')*)\\]$');
     var makeTsBtn = function (rangeText) {
       var startStr = rangeText.split(/[—–-]/)[0].trim();
@@ -579,25 +579,28 @@ export function initArticle(prose, article) {
       })(startSec));
       return btn;
     };
-    var makeTsNodes = function (rawRanges) {
+    var makeTsNodes = function (rawRanges, lead, trail) {
       var parts = rawRanges.split(/\s*[;,]\s*/).filter(Boolean);
-      if (parts.length === 1) return makeTsBtn(parts[0]);
-      var frag = document.createDocumentFragment();
+      if (parts.length === 1 && !lead && !trail) return makeTsBtn(parts[0]);
+      var wrap = document.createElement('span');
+      wrap.className = 'ts-keep';
+      if (lead) wrap.appendChild(document.createTextNode(lead));
       parts.forEach(function (part, idx) {
-        if (idx > 0) frag.appendChild(document.createTextNode(' '));
-        frag.appendChild(makeTsBtn(part));
+        if (idx > 0) wrap.appendChild(document.createTextNode(' '));
+        wrap.appendChild(makeTsBtn(part));
       });
-      return frag;
+      if (trail) wrap.appendChild(document.createTextNode(trail));
+      return wrap;
     };
     prose.querySelectorAll('code').forEach(function (code) {
       if (code.closest('pre, a, button, .block-heading, .block-time, .quote-head, .structure-map')) return;
       var m = code.textContent.trim().match(tsExactRe);
-      if (m) code.replaceWith(makeTsNodes(m[1]));
+      if (m) code.replaceWith(makeTsNodes(m[1], '', ''));
     });
     var walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
         var p = node.parentElement;
-        if (!p || p.closest('a, button, code, pre, script, style, .block-heading, .block-time, .quote-head, .structure-map')) {
+        if (!p || p.closest('a, button, code, pre, script, style, .block-heading, .block-time, .quote-head, .structure-map, .ts-keep')) {
           return NodeFilter.FILTER_REJECT;
         }
         tsRe.lastIndex = 0;
@@ -614,7 +617,7 @@ export function initArticle(prose, article) {
       var m;
       while ((m = tsRe.exec(text)) !== null) {
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-        frag.appendChild(makeTsNodes(m[1]));
+        frag.appendChild(makeTsNodes(m[2], m[1], m[3]));
         last = m.index + m[0].length;
       }
       if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
@@ -624,11 +627,11 @@ export function initArticle(prose, article) {
 
   /* ═════════ Сноски на страницы документа в тексте [Стр. N] → переход и подсветка ═════════ */
   if (mainDoc) {
-    var pgRe = /\[([Сс]тр\.?\s*(\d+)(?:\s*[—–-]\s*\d+)?)\]/g;
+    var pgRe = /([(\u00ab]?)\[([Сс]тр\.?\s*(\d+)(?:\s*[—–-]\s*\d+)?)\]([)\u00bb.,;:!?]*)/g;
     var pgWalker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
         var p = node.parentElement;
-        if (!p || p.closest('a, button, code, pre, script, style, .block-heading, .block-time, .quote-head, .structure-map, .doc-reader')) {
+        if (!p || p.closest('a, button, code, pre, script, style, .block-heading, .block-time, .quote-head, .structure-map, .doc-reader, .ts-keep')) {
           return NodeFilter.FILTER_REJECT;
         }
         pgRe.lastIndex = 0;
@@ -648,17 +651,26 @@ export function initArticle(prose, article) {
         var before = text.slice(0, m.index);
         var qm = before.match(/«([^»]{12,})»\s*$/);
         var qSnippet = qm ? qm[1] : '';
-        var pNum = parseInt(m[2], 10);
+        var pNum = parseInt(m[3], 10);
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ts-link quote-page';
-        btn.textContent = m[1];
+        btn.textContent = m[2];
         btn.title = 'Открыть страницу ' + pNum + ' документа';
         btn.setAttribute('aria-label', 'Открыть страницу ' + pNum);
         btn.addEventListener('click', (function (pg, qt) {
           return function () { openDocPage(pg, qt, true); };
         })(pNum, qSnippet));
-        frag.appendChild(btn);
+        if (m[1] || m[4]) {
+          var pWrap = document.createElement('span');
+          pWrap.className = 'ts-keep';
+          if (m[1]) pWrap.appendChild(document.createTextNode(m[1]));
+          pWrap.appendChild(btn);
+          if (m[4]) pWrap.appendChild(document.createTextNode(m[4]));
+          frag.appendChild(pWrap);
+        } else {
+          frag.appendChild(btn);
+        }
         last = m.index + m[0].length;
       }
       if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));

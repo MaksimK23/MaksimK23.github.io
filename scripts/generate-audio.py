@@ -143,15 +143,46 @@ def parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
     return meta, raw[m.end():]
 
 
+TS_MARKER = "\u27eaTS\u27eb"
+TS_ITEM_SRC = r"\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?"
+TS_BRACKET_RE = re.compile(rf"\[{TS_ITEM_SRC}(?:\s*[;,]\s*{TS_ITEM_SRC})*\]")
+TS_BARE_RE = re.compile(rf"(?:^|(?<=[\s(«])){TS_ITEM_SRC}(?=\s|[)».,;:!?]|$)")
+TS_RANGE_PHRASE_RE = re.compile(
+    r"(?:^|(?<=[\s(«]))(?:(?:в\s+интервале|в\s+отрезке|на\s+отрезке)\s+)?(?:с|со|от)\s+\u27eaTS\u27eb\s+(?:по|до|и\s+до)\s+\u27eaTS\u27eb",
+    re.I,
+)
+TS_INTRO_PHRASE_RE = re.compile(
+    r"(?:^|(?<=[\s(«]))(?:(?:уже|ровно|примерно|приблизительно|вплоть|начиная|прямо|именно|сразу)\s+)?"
+    r"(?:на|в|во|к|по|с|со|от|до)\s+"
+    r"(?:(?:временн[а-яё]+\s+)?отметк[а-яё]+|таймкод[а-яё]*|кадр[а-яё]*|момент[а-яё]*|интервал[а-яё]*|отрезк[а-яё]*|фрагмент[а-яё]*|секунд[а-яё]+|минут[а-яё]+)\s+"
+    r"\u27eaTS\u27eb(?:\s*(?:,|;|и|—|–|-)\s*(?:на\s+|в\s+|к\s+|по\s+|до\s+)?\u27eaTS\u27eb)*",
+    re.I,
+)
+TS_PREP_PHRASE_RE = re.compile(
+    r"(?:^|(?<=[\s(«]))(?:(?:уже|ровно|примерно|приблизительно|вплоть|начиная|прямо|именно)\s+)?"
+    r"(?:на|в|к|с|со|по|от|до)\s+\u27eaTS\u27eb(?:\s*(?:,|;|и|—|–|-)\s*(?:на\s+|в\s+|к\s+|по\s+|до\s+)?\u27eaTS\u27eb)*",
+    re.I,
+)
+
+
+def strip_timecode_phrases(text: str) -> str:
+    text = TS_BRACKET_RE.sub(TS_MARKER, text)
+    text = TS_BARE_RE.sub(TS_MARKER, text)
+    text = TS_RANGE_PHRASE_RE.sub("", text)
+    text = TS_INTRO_PHRASE_RE.sub("", text)
+    text = TS_PREP_PHRASE_RE.sub("", text)
+    return text.replace(TS_MARKER, "")
+
+
 def clean_inline(text: str) -> str:
     # Убрать HTML-теги
     text = re.sub(r"<[^>]+>", " ", text)
 
     # Убрать таймкоды в двойных скобках [[00:05](https://...)] или [[00:01:12](...)]
-    text = re.sub(r"\[\s*\[\d{1,2}:\d{2}(?::\d{2})?\]\([^)]*\)\s*\]", "", text)
+    text = re.sub(r"\[\s*\[\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?\]\([^)]*\)\s*\]", TS_MARKER, text)
 
     # Убрать ссылки-таймкоды [00:05](https://...)
-    text = re.sub(r"\[\d{1,2}:\d{2}(?::\d{2})?\]\([^)]*\)", "", text)
+    text = re.sub(r"\[\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?\]\([^)]*\)", TS_MARKER, text)
 
     # Обычные Markdown-ссылки [текст](url) -> текст
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
@@ -164,8 +195,11 @@ def clean_inline(text: str) -> str:
     text = re.sub(r"(?<!\\)\$[^$\n]+?\$", " ", text)
     text = text.replace(r"\$", " долларов ")
 
+    # Умная очистка таймкодов вместе с «осиротевшими» предлогами и вводными словами
+    text = strip_timecode_phrases(text)
+
     # Убрать сноски и служебные квадратные скобки:
-    # [1], [1, 2], [1–3], [00:00:00 — 00:02:26], [Абзацы 1 — 3], [В. И. Ленин, ...]
+    # [1], [1, 2], [1–3], [Абзацы 1 — 3], [В. И. Ленин, ...]
     text = re.sub(r"\[[^\]]*\]", "", text)
 
     # Убрать служебные стрелки и спецсимволы
@@ -184,13 +218,19 @@ def clean_inline(text: str) -> str:
     for pat, repl in ABBREV_RULES:
         text = pat.sub(repl, text)
 
-    # Убрать пустые скобки, оставшиеся после вырезания формул/ссылок
-    text = re.sub(r"\(\s*[;,.:—–-]*\s*\)", "", text)
+    # Убрать пустые скобки и висячие знаки внутри скобок после вырезания таймкодов
+    text = re.sub(r"\(\s*[;,.:—–-]+\s*", "(", text)
+    text = re.sub(r"\s*[;,.:—–-]+\s*\)", ")", text)
+    text = re.sub(r"\s+\)", ")", text)
+    text = re.sub(r"\(\s+", "(", text)
+    text = re.sub(r"\(\s*\)", "", text)
 
     # Нормализация пунктуации и пробелов
     text = re.sub(r"\s+([.,;:!?])", r"\1", text)
     text = re.sub(r"([.,;:!?]){2,}", lambda m: m.group(0)[0] if m.group(0) != "..." else "...", text)
+    text = re.sub(r"(^|[.!?]\s+)[,;:\s—–-]+", r"\1", text)
     text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"(^|[.!?]\s+)([а-яё])", lambda m: m.group(1) + m.group(2).upper(), text)
     return text
 
 
