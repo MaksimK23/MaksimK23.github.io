@@ -76,8 +76,9 @@ function cleanSpeechText(raw) {
   t = t.replace(/\s+\)/g, ')');
   t = t.replace(/\(\s+/g, '(');
   t = t.replace(/\(\s*\)/g, '');
-  // Подчищаем лишние запятые/пробелы после вырезанных фраз
+  // Подчищаем лишние запятые/пробелы и дублирующую точку после кавычек (например «...лет.». -> «...лет.»)
   t = t.replace(/\s+([.,;:!?])/g, '$1');
+  t = t.replace(/([.!?…][»"”)]+)\s*\./g, '$1');
   t = t.replace(/([,;:])\s*\1+/g, '$1');
   t = t.replace(/(^|[.!?]\s+)[,;:\s—–-]+/g, '$1');
   t = t.replace(/\s+/g, ' ').trim();
@@ -790,6 +791,8 @@ export function initAudioPlayer(prose, article) {
         if (rest) parts.push(rest);
       }
       if (seg.suffix) parts.push(seg.suffix);
+      // Отбрасываем пустые или чисто пунктуационные куски (например одинокую "."), чтобы диктор не произносил «точка»
+      parts = parts.filter(function (p) { return /[А-ЯЁа-яёA-Za-z0-9]/.test(p); });
       return parts.length ? parts : [raw];
     }
 

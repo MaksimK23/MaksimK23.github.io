@@ -227,6 +227,7 @@ def clean_inline(text: str) -> str:
 
     # Нормализация пунктуации и пробелов
     text = re.sub(r"\s+([.,;:!?])", r"\1", text)
+    text = re.sub(r"([.!?…][»\"”)]+)\s*\.", r"\1", text)
     text = re.sub(r"([.,;:!?]){2,}", lambda m: m.group(0)[0] if m.group(0) != "..." else "...", text)
     text = re.sub(r"(^|[.!?]\s+)[,;:\s—–-]+", r"\1", text)
     text = re.sub(r"\s+", " ", text).strip()
