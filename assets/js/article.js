@@ -832,7 +832,7 @@ export function initArticle(prose, article) {
     var textNodes = [];
     while (walker.nextNode()) textNodes.push(walker.currentNode);
 
-    var fnPart = '\\d{1,3}(?:\\s*,\\s*(?:\\d{1,3}|(?:с|гл|ч|т|п|pp?|s)\\.[^;\\]]*))?';
+    var fnPart = '\\d{1,3}(?:\\s*,\\s*(?:\\d{1,3}|(?:с|гл|ч|т|п|pp?|s)\\.[^;\\]]*))*';
     var fnPattern = new RegExp('\\[(' + fnPart + '(?:\\s*;\\s*' + fnPart + ')*)\\]', 'g');
     var fnLinks = [];
     textNodes.forEach(function (node) {
