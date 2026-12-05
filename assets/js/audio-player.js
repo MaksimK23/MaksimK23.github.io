@@ -235,6 +235,7 @@ function pickRussianVoice() {
   var preferred = [
     /Dmitry.*Online|Дмитрий.*Online|Dmitry.*Natural|Дмитрий.*Natural/i,
     /Svetlana.*Online|Светлана.*Online|Svetlana.*Natural|Светлана.*Natural/i,
+    /Siri|Premium|Enhanced|Улучшенн/i,
     /Google\s+русский/i,
     /Yuri|Milena|Pavel|Irina/i
   ];
@@ -798,7 +799,7 @@ export function initAudioPlayer(prose, article) {
 
     function hasNaturalRussianVoice(ruVoices) {
       return ruVoices.some(function (v) {
-        return /Dmitry.*Online|Дмитрий.*Online|Svetlana.*Online|Светлана.*Online|Natural/i.test(v.name);
+        return /Dmitry.*Online|Дмитрий.*Online|Svetlana.*Online|Светлана.*Online|Natural|Siri|Premium|Enhanced|Улучшенн/i.test(v.name);
       });
     }
 
