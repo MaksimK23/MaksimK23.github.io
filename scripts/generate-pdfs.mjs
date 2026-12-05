@@ -20,7 +20,7 @@ import MathJax from 'mathjax';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FONTS_DIR = path.join(__dirname, 'fonts');
 const CACHE_DIR = path.resolve('.cache/pdf');
-const PDF_TEMPLATE_VERSION = 'redboar-pdf-v2';
+const PDF_TEMPLATE_VERSION = 'redboar-pdf-v3';
 
 /* ═════════ Утилиты экранирования и времени ═════════ */
 const escHtml = s => String(s ?? '')
@@ -702,8 +702,9 @@ async function buildPrintDocument(job) {
   const siteOrigin = (() => { try { return new URL(job.url || 'https://redboar.blog/').origin; } catch { return 'https://redboar.blog'; } })();
   html = html.replace(/(<a\b[^>]*\bhref=")(\/(?!\/)[^"]*)"/gi, `$1${siteOrigin}$2"`);
 
-  // 3. Убираем <hr> прямо перед .block-heading (как на сайте)
-  html = html.replace(/<hr\s*\/?>\s*(?=<h2\b[^>]*class="[^"]*block-heading)/gi, '');
+  // 3. Убираем <hr> прямо перед заголовками блоков и висячие <hr> в самом начале/конце статьи
+  html = html.replace(/<hr\s*\/?>\s*(?=<h2\b)/gi, '');
+  html = html.replace(/(?:<hr\s*\/?>\s*)+$/gi, '');
 
   // 4. Заменяем все формулы (Hugo passthrough с любыми вложенными <span> KaTeX) на векторный SVG MathJax 4
   html = await replaceHugoMath(html);
@@ -1282,9 +1283,8 @@ h1.pdf-title {
   line-height: 1.26;
   font-weight: 700;
   color: #141715;
-  margin: 18pt 0 7pt;
-  padding-top: 10pt;
-  border-top: 0.8pt solid #ded7cb;
+  margin: 20pt 0 7pt;
+  padding-top: 0;
   hyphens: manual;
   text-align: left;
   break-inside: avoid;
@@ -1293,7 +1293,7 @@ h1.pdf-title {
   page-break-after: avoid;
 }
 .pdf-body > h2:first-child {
-  margin-top: 6pt;
+  margin-top: 4pt;
 }
 .block-kicker {
   display: block;
@@ -1565,14 +1565,10 @@ a.pdf-ts {
 
 /* ── Библиография ── */
 .pdf-bib-section {
-  margin-top: 14pt;
-  padding-top: 6pt;
-  border-top: 1pt solid #d9d1c4;
+  margin-top: 18pt;
 }
 .pdf-bib-section h2, .pdf-bib-section h3, .pdf-bib-section h4 {
-  border-top: 0;
-  padding-top: 0;
-  margin-top: 4pt;
+  margin-top: 0;
 }
 .pdf-bib-list {
   padding-left: 28pt !important;
