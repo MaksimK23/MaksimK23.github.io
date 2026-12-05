@@ -6,6 +6,7 @@
   "scripts": {
     "math": "node scripts/math-png.mjs",
     "og": "node scripts/og-images.mjs",
+    "pdf": "node scripts/generate-pdfs.mjs",
     "pagefind": "pagefind --site public",
     "check-site": "node scripts/check-site.mjs public",
     "validate-content": "node scripts/validate-content.mjs content/articles"

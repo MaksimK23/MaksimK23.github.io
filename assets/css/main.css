@@ -125,6 +125,9 @@ img, svg, video { max-width: 100%; height: auto; }
 .btn:hover { border-color: var(--faint); color: var(--text); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--surface); }
+.btn-pdf { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 52%, var(--surface)); }
+.btn-pdf:hover { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.print-only-meta { display: none; }
 
 .toc { margin: 0 0 2.5rem; padding: 1rem 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--font-ui); font-size: var(--text-sm); }
 .toc summary { cursor: pointer; font-weight: 600; }
@@ -198,10 +201,6 @@ img, svg, video { max-width: 100%; height: auto; }
   .share .btn { flex: 1 1 auto; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@media print {
-  .site-header, .site-footer, .share, .article-foot { display: none; }
-  body { background: #fff; color: #000; }
-}
 
 /* ═════════ Размер текста (A− / A+) ═════════ */
 [data-fs="-1"] { --fs: .92; }
@@ -354,11 +353,6 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
 .search-wrap .pagefind-ui__result-link { color: var(--text); }
 .search-wrap .pagefind-ui__result-excerpt { color: var(--muted); }
 .search-wrap mark { background: var(--mark); color: inherit; }
-
-@media print {
-  .progress, .toc-side, .toc-fab, .toc-sheet, .h-anchor, .video-slot, .doc-reader, .fs-ctrl, .quote-more { display: none !important; }
-  .quote-src.is-clamped .quote-body { max-height: none; -webkit-mask-image: none; mask-image: none; }
-}
 
 /* ── правки ── */
 .prose hr:has(+ .block-heading) { display: none; }
@@ -517,7 +511,6 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
 .bib-back { display: inline-block; margin-left: .4rem; padding: .12em .48em; border-radius: 5px; font: 600 .78em/1.2 var(--font-ui); color: var(--accent); background: var(--accent-soft); text-decoration: none; white-space: nowrap; vertical-align: baseline; transition: background-color .15s, color .15s; }
 .bib-back[hidden] { display: none; }
 .bib-back:hover, .bib-back:focus-visible, .bib-list li.is-target .bib-back { background: var(--accent); color: var(--surface); }
-@media print { .fn-pop, .bib-back, .audio-player, .ap-mini { display: none !important; } }
 
 /* ═════════ Гибридный подкаст-плеер (аудиоверсия статьи) ═════════ */
 .audio-player {
@@ -797,4 +790,91 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
 @media (max-width: 639px) {
   .ap-mini { bottom: 4.1rem; padding: .55rem .7rem; }
   .ap-mini-voice { max-width: 7.5rem; }
+}
+
+/* ═════════ Печатная версия в браузере (Ctrl+P / Печать) ═════════ */
+@media print {
+  @page {
+    size: A4;
+    margin: 18mm 16mm 18mm 20mm;
+  }
+  :root, [data-theme="dark"], [data-theme="light"] {
+    --bg: #ffffff;
+    --surface: #faf7f1;
+    --surface-2: #f2ede3;
+    --text: #1a1d1b;
+    --muted: #4b524d;
+    --faint: #6c736e;
+    --border: #ddd5c7;
+    --accent: #a8261b;
+    --accent-soft: #f4e0db;
+    color-scheme: light;
+  }
+  html, body {
+    background: #ffffff !important;
+    color: #1a1d1b !important;
+    font-size: 10.5pt;
+    line-height: 1.52;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .site-header, .site-footer, .share, .article-foot,
+  .audio-player, .ap-mini, .progress, .toc-side, .toc-fab, .toc-sheet,
+  .h-anchor, .video-slot, .doc-reader, .fs-ctrl, .quote-more,
+  .fn-pop, .bib-back, .copy-code, .toast {
+    display: none !important;
+  }
+  .article-layout {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .article {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-only-meta {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0 0 6pt;
+    margin-bottom: 12pt;
+    border-top: 2.5pt solid #a8261b;
+    border-bottom: 0.6pt solid #ddd5c7;
+    padding-top: 6pt;
+    font-family: var(--font-ui);
+    font-size: 8.5pt;
+    color: #5d645f;
+  }
+  .print-only-meta strong {
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: #a8261b;
+  }
+  .article-head { margin-bottom: 14pt; }
+  .article-head h1 { font-size: 20pt; line-height: 1.16; margin: 4pt 0 8pt; }
+  .article-lede { font-size: 11pt; line-height: 1.45; margin-bottom: 8pt; }
+  .prose { font-size: 10pt !important; hyphens: auto; }
+  .prose p { text-align: justify; orphans: 3; widows: 3; }
+  .prose h2, .prose h3, .prose h4 { break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; }
+  .prose h2 { font-size: 13pt; margin-top: 16pt; }
+  .prose h2.block-heading { padding-top: 10pt; border-top: 0.8pt solid #ddd5c7; }
+  .prose h3 { font-size: 11.2pt; margin-top: 12pt; }
+  .prose blockquote.quote-src { background: #faf7f1 !important; border-color: #e3dcd0; border-left-color: #a8261b; padding: 7pt 10pt; }
+  .quote-head { break-after: avoid; page-break-after: avoid; }
+  .quote-src.is-clamped .quote-body { max-height: none !important; overflow: visible !important; -webkit-mask-image: none !important; mask-image: none !important; }
+  .callout, .prose pre, .prose tr, .bib-list li, .prose .math-block { break-inside: avoid; page-break-inside: avoid; }
+  .prose pre { white-space: pre-wrap; word-break: break-word; overflow: visible; }
+  .table-wrap { overflow: visible; border: 0; }
+  .prose table { font-size: 8.5pt; }
+  .prose th, .prose td { border: 0.5pt solid #d9d2c5; }
+  .fn-ref { background: none !important; padding: 0; font-size: 7.5pt; vertical-align: super; top: 0; color: #a8261b; }
+  .ts-link, .quote-time { background: #f4e0db !important; color: #a8261b !important; }
+  .prose .is-speaking { background: none !important; box-shadow: none !important; }
+  .bib-list { padding-left: 24pt; }
+  .bib-list li { font-size: 8.5pt; line-height: 1.42; margin-left: 0; padding: 0 0 0 3pt; }
 }

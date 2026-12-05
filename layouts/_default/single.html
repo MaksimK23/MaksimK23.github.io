@@ -6,6 +6,12 @@
 {{- $content := .Content | replaceRE `<div class="video-wrap">\s*<iframe\s+src="https://www\.youtube(?:-nocookie)?\.com/embed/([\w-]+)[^"]*"([^>]*)>\s*</iframe>\s*</div>` $tpl -}}
 {{- $content = $content | replaceRE `(?s)(<h[2-4][^>]*>[^<]*(?:Библиографический список|Список литературы).*?)$` `<div data-pagefind-weight="0.2">$1</div>` -}}
 {{- $fmt := partial "format.html" . -}}
+{{- if and .IsPage .File (eq .Section "articles") -}}
+  {{- $pdfSlug := .Slug | default .File.ContentBaseName -}}
+  {{- $pdfTags := slice -}}{{- range .GetTerms "tags" -}}{{- $pdfTags = $pdfTags | append .LinkTitle -}}{{- end -}}
+  {{- $pdfJob := dict "slug" $pdfSlug "title" .Title "description" .Description "date" (.Date | time.Format ":date_long") "minutes" (partial "reading-time.html" .) "words" .WordCount "tags" $pdfTags "url" .Permalink "site" site.Title "html" .Content -}}
+  {{- $pdfRes := resources.FromString (printf "pdf/%s.json" $pdfSlug) ($pdfJob | jsonify) -}}{{- $pdfRes.Publish -}}
+{{- end -}}
 
 <div class="progress" aria-hidden="true"><span></span></div>
 
@@ -17,6 +23,10 @@
   <span data-pagefind-meta="Дата" hidden>{{ .Date | time.Format ":date_long" }}</span>
   <span data-pagefind-meta="Чтение" hidden>{{ partial "reading-time.html" . }} мин</span>
   <header class="article-head">
+    <div class="print-only-meta" aria-hidden="true">
+      <strong>{{ site.Title }}</strong>
+      <span>{{ .Permalink }}</span>
+    </div>
     {{ partial "meta.html" . }}
     <h1>{{ .Title }}</h1>
     {{ with .Description }}<p class="article-lede">{{ . }}</p>{{ end }}

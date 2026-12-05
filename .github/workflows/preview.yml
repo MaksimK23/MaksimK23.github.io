@@ -55,6 +55,19 @@ jobs:
       - name: Превью-картинки статей
         run: node scripts/og-images.mjs public
 
+      - name: Кэш PDF-версий статей
+        uses: actions/cache@v4
+        with:
+          path: .cache/pdf
+          key: pdf-v2-${{ hashFiles('scripts/generate-pdfs.mjs', 'scripts/fonts/**', 'content/articles/**', 'layouts/_default/single.html', 'layouts/_default/_markup/**') }}
+          restore-keys: |
+            pdf-v2-
+
+      - name: PDF-версии статей для печати
+        run: |
+          google-chrome --version || chromium --version
+          node scripts/generate-pdfs.mjs public
+
       - name: Поисковый индекс
         run: npm run pagefind
 

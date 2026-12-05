@@ -61,6 +61,19 @@ jobs:
       - name: Превью-картинки статей
         run: node scripts/og-images.mjs public
 
+      - name: Кэш PDF-версий статей
+        uses: actions/cache@v4
+        with:
+          path: .cache/pdf
+          key: pdf-v2-${{ hashFiles('scripts/generate-pdfs.mjs', 'scripts/fonts/**', 'content/articles/**', 'layouts/_default/single.html', 'layouts/_default/_markup/**') }}
+          restore-keys: |
+            pdf-v2-
+
+      - name: PDF-версии статей для печати
+        run: |
+          google-chrome --version || chromium --version
+          node scripts/generate-pdfs.mjs public
+
       - name: Поисковый индекс
         run: npm run pagefind
 
@@ -75,6 +88,8 @@ jobs:
           test -d public/pagefind
           test -f public/favicon.svg
           test -f public/CNAME
+          test "$(find public/pdf -maxdepth 1 -name '*.pdf' | wc -l)" -gt 0
+          test "$(find public/pdf -maxdepth 1 -name '*.json' | wc -l)" -eq 0
 
       - name: Публикация production на gh-pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
