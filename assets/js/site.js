@@ -86,9 +86,11 @@ export function initSite() {
     var visibleSet = new Set(matched.slice(0, limit));
     allCards.forEach(function (c) { c.hidden = !visibleSet.has(c); });
     if (moreBtn) {
-      var remaining = matched.length - limit;
-      moreBtn.hidden = remaining <= 0;
-      if (remaining > 0) moreBtn.textContent = 'Показать ещё (' + remaining + ')';
+      var remaining = Math.max(0, matched.length - limit);
+      var hasMore = remaining > 0;
+      moreBtn.hidden = !hasMore;
+      moreBtn.disabled = !hasMore;
+      moreBtn.textContent = hasMore ? 'Показать ещё (' + remaining + ')' : 'Показать ещё';
     }
   }
   applyListView();
