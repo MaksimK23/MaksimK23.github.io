@@ -834,6 +834,12 @@ export function initArticle(prose, article) {
         onScroll();
       }
     }
+    function closeBib() {
+      if (bibDetails && bibDetails.open) {
+        bibDetails.open = false;
+        onScroll();
+      }
+    }
 
     var bibItemsCount = bibList.querySelectorAll(':scope > li').length;
     if (bibHead && bibItemsCount > 0) {
@@ -1044,6 +1050,7 @@ export function initArticle(prose, article) {
         clearTimeout(targetTimer);
         bibList.querySelectorAll('li.is-target').forEach(function (li) { li.classList.remove('is-target'); });
         hideAllBackLinks();
+        closeBib();
         if (!fromPopstate) {
           history.replaceState(null, '', '#' + anchor.id);
         }
