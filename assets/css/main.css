@@ -180,8 +180,8 @@ img, svg, video { max-width: 100%; height: auto; }
 .math-iv { display: none !important; }
 
 /* ───────── Низ статьи ───────── */
-.article-foot { margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--border); }
-.foot-label { font-family: var(--font-ui); font-size: var(--text-sm); color: var(--muted); margin: 0 0 1rem; }
+.article-foot { margin-top: 2rem; padding-top: 1.6rem; border-top: 1px solid var(--border); }
+.foot-label { font-family: var(--font-ui); font-size: var(--text-sm); line-height: 1.4; color: var(--muted); margin: 0 0 1rem; }
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 2.5rem; }
 .pager-link { display: flex; flex-direction: column; gap: .25rem; padding: 1rem 1.2rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; font-weight: 500; line-height: 1.35; }
 .pager-link span { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--faint); font-weight: 400; }
