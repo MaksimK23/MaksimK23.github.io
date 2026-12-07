@@ -819,11 +819,153 @@ export function initArticle(prose, article) {
       refs[n] = { id: li.id, html: li.innerHTML.trim(), el: li };
     });
 
+    var bibDetails = null;
+    var expandBibForHash = null;
+    function pluralSources(n) {
+      var mod10 = n % 10;
+      var mod100 = n % 100;
+      if (mod10 === 1 && mod100 !== 11) return n + '\u00a0источник';
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return n + '\u00a0источника';
+      return n + '\u00a0источников';
+    }
+    function openBib() {
+      if (bibDetails && !bibDetails.open) {
+        bibDetails.open = true;
+        onScroll();
+      }
+    }
+
+    var bibItemsCount = bibList.querySelectorAll(':scope > li').length;
+    if (bibHead && bibItemsCount > 0) {
+      var bibNodes = [];
+      var curSib = bibHead.nextElementSibling;
+      while (curSib && !/^H[1-4]$/.test(curSib.tagName)) {
+        bibNodes.push(curSib);
+        curSib = curSib.nextElementSibling;
+      }
+      var headAnchor = bibHead.querySelector('.h-anchor');
+      if (headAnchor) headAnchor.remove();
+
+      bibDetails = document.createElement('details');
+      bibDetails.className = 'bib-collapse';
+
+      var bibSummary = document.createElement('summary');
+      bibSummary.className = 'bib-summary';
+
+      var bibMeta = document.createElement('span');
+      bibMeta.className = 'bib-summary-meta';
+      bibMeta.setAttribute('data-pagefind-ignore', '');
+
+      var bibCountEl = document.createElement('span');
+      bibCountEl.className = 'bib-count';
+      bibCountEl.textContent = pluralSources(bibItemsCount);
+
+      var bibToggleEl = document.createElement('span');
+      bibToggleEl.className = 'bib-toggle';
+      bibToggleEl.setAttribute('aria-hidden', 'true');
+      var bibOpenText = document.createElement('span');
+      bibOpenText.className = 'bib-toggle-open';
+      bibOpenText.textContent = 'Развернуть';
+      var bibCloseText = document.createElement('span');
+      bibCloseText.className = 'bib-toggle-close';
+      bibCloseText.textContent = 'Свернуть';
+      var bibChevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      bibChevron.setAttribute('class', 'bib-chevron');
+      bibChevron.setAttribute('viewBox', '0 0 20 20');
+      bibChevron.setAttribute('width', '15');
+      bibChevron.setAttribute('height', '15');
+      bibChevron.setAttribute('fill', 'none');
+      bibChevron.setAttribute('stroke', 'currentColor');
+      bibChevron.setAttribute('stroke-width', '2');
+      bibChevron.setAttribute('stroke-linecap', 'round');
+      bibChevron.setAttribute('stroke-linejoin', 'round');
+      var bibPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      bibPath.setAttribute('d', 'm5 7.5 5 5 5-5');
+      bibChevron.appendChild(bibPath);
+      bibToggleEl.appendChild(bibOpenText);
+      bibToggleEl.appendChild(bibCloseText);
+      bibToggleEl.appendChild(bibChevron);
+
+      bibMeta.appendChild(bibCountEl);
+      bibMeta.appendChild(bibToggleEl);
+
+      var bibBody = document.createElement('div');
+      bibBody.className = 'bib-body';
+
+      bibHead.parentNode.insertBefore(bibDetails, bibHead);
+      bibSummary.appendChild(bibHead);
+      bibSummary.appendChild(bibMeta);
+      bibDetails.appendChild(bibSummary);
+      bibNodes.forEach(function (node) { bibBody.appendChild(node); });
+
+      var bibFoot = document.createElement('div');
+      bibFoot.className = 'bib-collapse-foot';
+      bibFoot.setAttribute('data-pagefind-ignore', '');
+      var bibCollapseBtn = document.createElement('button');
+      bibCollapseBtn.type = 'button';
+      bibCollapseBtn.className = 'bib-collapse-btn';
+      bibCollapseBtn.textContent = '↑ Свернуть список источников';
+      bibCollapseBtn.addEventListener('click', function () {
+        bibDetails.open = false;
+        bibDetails.scrollIntoView(scrollOptions('start'));
+        bibSummary.focus({ preventScroll: true });
+      });
+      bibFoot.appendChild(bibCollapseBtn);
+      bibBody.appendChild(bibFoot);
+      bibDetails.appendChild(bibBody);
+
+      bibDetails.addEventListener('toggle', onScroll);
+
+      document.addEventListener('click', function (e) {
+        var link = e.target.closest('a[href^="#"]');
+        if (!link || link.classList.contains('fn-ref') || link.classList.contains('fn-pop-jump') || link.classList.contains('bib-back')) return;
+        var rawHash = link.getAttribute('href') || '';
+        if (rawHash.length < 2) return;
+        var targetId = rawHash.slice(1);
+        try { targetId = decodeURIComponent(targetId); } catch (err) {}
+        var targetEl = document.getElementById(targetId);
+        if (targetEl && bibDetails.contains(targetEl)) openBib();
+      });
+
+      expandBibForHash = function (shouldScroll) {
+        if (!location.hash || location.hash.length < 2) return;
+        var id = location.hash.slice(1);
+        try { id = decodeURIComponent(id); } catch (err) {}
+        var target = document.getElementById(id);
+        if (!target || !bibDetails.contains(target)) return;
+        var wasClosed = !bibDetails.open;
+        openBib();
+        if (/^ref-\d+$/.test(id)) {
+          bibList.querySelectorAll('li.is-target').forEach(function (li) { li.classList.remove('is-target'); });
+          target.classList.add('is-target');
+        }
+        if (shouldScroll && (wasClosed || /^ref-\d+$/.test(id))) {
+          target.scrollIntoView(scrollOptions(/^ref-\d+$/.test(id) ? 'center' : 'start'));
+        }
+      };
+      expandBibForHash(true);
+      addEventListener('hashchange', function () { expandBibForHash(false); });
+
+      var openedForPrint = false;
+      addEventListener('beforeprint', function () {
+        if (!bibDetails.open) {
+          openedForPrint = true;
+          bibDetails.open = true;
+        }
+      });
+      addEventListener('afterprint', function () {
+        if (openedForPrint) {
+          openedForPrint = false;
+          bibDetails.open = false;
+        }
+      });
+    }
+
     var walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
       acceptNode: function (node) {
         if (!node.nodeValue || node.nodeValue.indexOf('[') < 0) return NodeFilter.FILTER_REJECT;
         var p = node.parentElement;
-        if (!p || p.closest('a, button, pre, code, .math, script, style, h1, h2, h3, h4, .structure-map, .quote-head, .bib-list')) {
+        if (!p || p.closest('a, button, pre, code, .math, script, style, h1, h2, h3, h4, .structure-map, .quote-head, .bib-list, .bib-collapse')) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -937,6 +1079,7 @@ export function initArticle(prose, article) {
         var el = document.getElementById(id);
         if (!el) return;
         closePop();
+        openBib();
         hideAllBackLinks();
         if (originAnchor) {
           originAnchor.dataset.fn.split(',').forEach(function (s) {
@@ -1076,6 +1219,8 @@ export function initArticle(prose, article) {
         if (location.hash && /^#fnref-\d+$/.test(location.hash)) {
           var backEl = document.getElementById(location.hash.slice(1));
           if (backEl) jumpBackToAnchor(backEl, true);
+        } else if (expandBibForHash) {
+          expandBibForHash(true);
         }
       });
     }

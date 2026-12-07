@@ -513,6 +513,37 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
 .bib-back[hidden] { display: none; }
 .bib-back:hover, .bib-back:focus-visible, .bib-list li.is-target .bib-back { background: var(--accent); color: var(--surface); }
 
+/* ═════════ Сворачиваемая библиография ═════════ */
+.bib-collapse { margin-top: 2rem; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--surface); scroll-margin-top: 5rem; transition: border-color .15s var(--ease); }
+.bib-collapse:not([open]):hover { border-color: var(--accent); }
+.bib-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: 1rem 1.2rem; cursor: pointer; list-style: none; user-select: none; }
+.bib-summary::-webkit-details-marker { display: none; }
+.bib-summary::marker { content: ""; }
+.bib-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius); }
+.prose .bib-summary > * { margin-top: 0; }
+.prose .bib-summary h2,
+.prose .bib-summary h3,
+.prose .bib-summary h4 { margin: 0; font-size: var(--text-base); line-height: 1.35; flex: 1 1 15rem; }
+.bib-summary-meta { display: inline-flex; align-items: center; gap: .55rem; flex-shrink: 0; font-family: var(--font-ui); }
+.bib-count { display: inline-block; padding: .22rem .62rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 600 var(--text-xs)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bib-toggle { display: inline-flex; align-items: center; gap: .3rem; padding: .28rem .65rem; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: 500 var(--text-xs)/1.2 var(--font-ui); white-space: nowrap; transition: border-color .15s, color .15s, background-color .15s; }
+.bib-summary:hover .bib-toggle { border-color: var(--accent); color: var(--accent); }
+.bib-toggle-close { display: none; }
+.bib-collapse[open] .bib-toggle-open { display: none; }
+.bib-collapse[open] .bib-toggle-close { display: inline; }
+.bib-chevron { flex-shrink: 0; transition: transform .2s var(--ease); }
+.bib-collapse[open] .bib-chevron { transform: rotate(180deg); }
+.bib-body { padding: .2rem 1.2rem 1.15rem; border-top: 1px solid var(--border); }
+.prose .bib-body > .bib-list { margin-top: .85rem; padding-left: 2.25em; }
+.bib-collapse-foot { margin-top: 1.1rem; padding-top: .85rem; border-top: 1px dashed var(--border); display: flex; justify-content: flex-end; }
+.bib-collapse-btn { display: inline-flex; align-items: center; gap: .35rem; padding: .42rem .82rem; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); color: var(--muted); font: 500 var(--text-xs)/1.2 var(--font-ui); cursor: pointer; transition: border-color .15s, color .15s, background-color .15s; }
+.bib-collapse-btn:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 560px) {
+  .bib-summary { padding: .85rem .95rem; }
+  .bib-body { padding: .15rem .95rem 1rem; }
+  .prose .bib-body > .bib-list { padding-left: 1.95em; }
+}
+
 /* ═════════ Гибридный подкаст-плеер (аудиоверсия статьи) ═════════ */
 .audio-player {
   margin-top: 1.4rem;
@@ -822,7 +853,7 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
   .site-header, .site-footer, .share, .article-foot,
   .audio-player, .ap-mini, .progress, .toc-side, .toc-fab, .toc-sheet,
   .h-anchor, .video-slot, .doc-reader, .fs-ctrl, .quote-more,
-  .fn-pop, .bib-back, .copy-code, .toast {
+  .fn-pop, .bib-back, .bib-toggle, .bib-collapse-foot, .copy-code, .toast {
     display: none !important;
   }
   .article-layout {
@@ -876,6 +907,12 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
   .fn-ref { background: none !important; padding: 0; font-size: 7.5pt; vertical-align: super; top: 0; color: #a8261b; }
   .ts-link, .quote-time { background: #f4e0db !important; color: #a8261b !important; }
   .prose .is-speaking { background: none !important; box-shadow: none !important; }
+  .bib-collapse { border: 0 !important; background: none !important; padding: 0 !important; margin-top: 14pt !important; }
+  .bib-summary { padding: 0 !important; cursor: default; break-after: avoid; page-break-after: avoid; }
+  .prose .bib-summary h2, .prose .bib-summary h3, .prose .bib-summary h4 { font-size: 11.2pt !important; }
+  .bib-count { background: #f4e0db !important; color: #a8261b !important; font-size: 8pt !important; padding: 1pt 5pt !important; }
+  .bib-body { border: 0 !important; padding: 0 !important; }
+  .prose .bib-body > .bib-list { padding-left: 24pt !important; margin-top: 6pt !important; }
   .bib-list { padding-left: 24pt; }
   .bib-list li { font-size: 8.5pt; line-height: 1.42; margin-left: 0; padding: 0 0 0 3pt; }
 }
