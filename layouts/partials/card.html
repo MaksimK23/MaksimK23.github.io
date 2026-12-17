@@ -10,7 +10,11 @@
     <p class="card-desc">{{ $desc }}</p>
     {{ with $t.source }}<p class="card-source"><span>Разбор видео</span>{{ . }}</p>{{ end }}
   </div>
-  <a class="card-thumb{{ if $t.video }} is-video{{ end }}" href="{{ .RelPermalink }}" tabindex="-1" aria-hidden="true">
+  <a class="card-thumb{{ if $t.video }} is-video{{ end }}{{ if not $t.hasMedia }} is-editorial{{ end }}" href="{{ .RelPermalink }}" tabindex="-1" aria-hidden="true">
+    {{ if $t.hasMedia }}
     <img src="{{ $t.src }}" alt="{{ .Params.image_alt | default (printf "Обложка статьи: %s" .Title) }}" loading="lazy" decoding="async" width="480" height="270">
+    {{ else }}
+    {{ partial "cover-placeholder.html" (dict "page" . "featured" false) }}
+    {{ end }}
   </a>
 </article>

@@ -1,0 +1,301 @@
+{{ define "main" }}
+{{- $articles := (where site.RegularPages "Section" "articles").ByDate.Reverse -}}
+{{- $videoArticle := false -}}
+{{- $textArticle := false -}}
+{{- range $articles -}}
+  {{- $t := partial "thumb.html" . -}}
+  {{- if and (not $videoArticle) $t.video -}}{{- $videoArticle = . -}}{{- end -}}
+  {{- if and (not $textArticle) (not $t.hasMedia) -}}{{- $textArticle = . -}}{{- end -}}
+{{- end -}}
+
+<section class="wrap hero hero-sm">
+  <p class="eyebrow">Тестовая ветка · Превью дизайна</p>
+  <h1>Варианты логотипа и правки интерфейса</h1>
+  <p class="lede">Нажмите «Примерить на сайте» на любой карточке — знак сразу обновится в шапке, подвале и иконке вкладки на всех страницах тестового превью. Обязательно переключите светлую и тёмную тему вверху.</p>
+</section>
+
+<section class="wrap lp-section" aria-label="Векторные варианты (SVG)">
+  <div class="lp-head">
+    <h2 class="section-label">Серия 1 · Чистый вектор (SVG) — мгновенная загрузка и адаптация под тёмную тему</h2>
+  </div>
+  <div class="lp-grid">
+    <article class="lp-card" data-logo-card="v1">
+      <div class="lp-card-head">
+        <div>
+          <h3>В1. Конструктивистский Вепрь</h3>
+          <p>Профиль кабана в скруглённом щите, высокий контраст на 30 px</p>
+        </div>
+        <span class="lp-tag">По умолчанию</span>
+      </div>
+      <div class="lp-stages">
+        <div class="lp-stage lp-stage-big">
+          <svg class="logo" viewBox="0 0 32 32" width="120" height="120" fill="none">
+            <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="var(--accent)"/>
+            <path d="M5 25L5.4 18.4L8.6 16.2L6.6 13.8L10.8 12L9.4 9.2L14 9L17.4 11.2L24.5 17.1L23 20.4L19.4 19.6L16.5 21.8L19.6 22.7L21.8 24.2L20.5 25.5L14.8 24.2L11.6 26.8H5.5Z" fill="var(--logo-fg)"/>
+            <path d="M11.6 11.2L11.3 6L15.6 10Z" fill="var(--logo-fg)"/>
+            <path d="M12.5 10.2L12.3 7.8L14.3 9.7Z" fill="var(--accent)"/>
+            <path d="M9.2 26.8L13.8 20.5L11.9 26.8Z" fill="var(--accent)"/>
+            <path d="M25.6 17.9L27.5 19.1L25.4 23.2L23.8 22.4Z" fill="var(--logo-fg)"/>
+            <path d="M15.8 13.7L19.2 14.4L17.2 16Z" fill="var(--accent)"/>
+            <path d="M16.2 22.2L19.8 19.2L23.8 21L21.6 24.2Z" fill="var(--accent)"/>
+            <path d="M18.9 23.7C21.8 23.9 24.2 22.1 24.4 17C23.1 19.8 21.4 21.2 18.6 21.5Z" fill="var(--logo-fg)"/>
+          </svg>
+          <span>120 px</span>
+        </div>
+        <div class="lp-stage lp-stage-tg">
+          <div class="lp-tg-circle">
+            <svg viewBox="0 0 32 32" width="76" height="76" fill="none">
+              <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="var(--accent)"/>
+              <path d="M5 25L5.4 18.4L8.6 16.2L6.6 13.8L10.8 12L9.4 9.2L14 9L17.4 11.2L24.5 17.1L23 20.4L19.4 19.6L16.5 21.8L19.6 22.7L21.8 24.2L20.5 25.5L14.8 24.2L11.6 26.8H5.5Z" fill="var(--logo-fg)"/>
+              <path d="M11.6 11.2L11.3 6L15.6 10Z" fill="var(--logo-fg)"/>
+              <path d="M12.5 10.2L12.3 7.8L14.3 9.7Z" fill="var(--accent)"/>
+              <path d="M9.2 26.8L13.8 20.5L11.9 26.8Z" fill="var(--accent)"/>
+              <path d="M25.6 17.9L27.5 19.1L25.4 23.2L23.8 22.4Z" fill="var(--logo-fg)"/>
+              <path d="M15.8 13.7L19.2 14.4L17.2 16Z" fill="var(--accent)"/>
+              <path d="M16.2 22.2L19.8 19.2L23.8 21L21.6 24.2Z" fill="var(--accent)"/>
+              <path d="M18.9 23.7C21.8 23.9 24.2 22.1 24.4 17C23.1 19.8 21.4 21.2 18.6 21.5Z" fill="var(--logo-fg)"/>
+            </svg>
+          </div>
+          <span>Telegram круг</span>
+        </div>
+      </div>
+      <div class="lp-header-mock">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+          <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="var(--accent)"/>
+          <path d="M5 25L5.4 18.4L8.6 16.2L6.6 13.8L10.8 12L9.4 9.2L14 9L17.4 11.2L24.5 17.1L23 20.4L19.4 19.6L16.5 21.8L19.6 22.7L21.8 24.2L20.5 25.5L14.8 24.2L11.6 26.8H5.5Z" fill="var(--logo-fg)"/>
+          <path d="M11.6 11.2L11.3 6L15.6 10Z" fill="var(--logo-fg)"/>
+          <path d="M12.5 10.2L12.3 7.8L14.3 9.7Z" fill="var(--accent)"/>
+          <path d="M9.2 26.8L13.8 20.5L11.9 26.8Z" fill="var(--accent)"/>
+          <path d="M25.6 17.9L27.5 19.1L25.4 23.2L23.8 22.4Z" fill="var(--logo-fg)"/>
+          <path d="M15.8 13.7L19.2 14.4L17.2 16Z" fill="var(--accent)"/>
+          <path d="M16.2 22.2L19.8 19.2L23.8 21L21.6 24.2Z" fill="var(--accent)"/>
+          <path d="M18.9 23.7C21.8 23.9 24.2 22.1 24.4 17C23.1 19.8 21.4 21.2 18.6 21.5Z" fill="var(--logo-fg)"/>
+        </svg>
+        <span class="brand-title">{{ site.Title }}</span>
+      </div>
+      <button class="btn lp-apply" type="button" data-set-logo="v1" aria-pressed="true">Примерить на сайте</button>
+    </article>
+
+    <article class="lp-card" data-logo-card="v2">
+      <div class="lp-card-head">
+        <div>
+          <h3>В2. Красная печать со звездой</h3>
+          <p>Круглый медальон — не обрезается в Telegram и на значках</p>
+        </div>
+      </div>
+      <div class="lp-stages">
+        <div class="lp-stage lp-stage-big">
+          <svg class="logo" viewBox="0 0 32 32" width="120" height="120" fill="none">
+            <circle cx="16" cy="16" r="14.5" fill="var(--accent)"/>
+            <circle cx="16" cy="16" r="12.7" fill="none" stroke="var(--logo-fg)" stroke-width="0.75" opacity="0.42"/>
+            <path d="M6.2 23L6.5 17.6L9.1 15.8L7.5 13.8L11 12.3L9.8 10L13.8 9.8L16.6 11.6L22.6 16.6L21.3 19.4L18.2 18.7L15.8 20.5L18.4 21.3L20.3 22.5L19.2 23.6L14.4 22.5L11.7 24.7H6.6Z" fill="var(--logo-fg)"/>
+            <path d="M11.7 11.6L11.4 7.3L15.1 10.7Z" fill="var(--logo-fg)"/>
+            <path d="M12.5 10.8L12.3 8.8L14 10.4Z" fill="var(--accent)"/>
+            <path d="M9.7 24.7L13.5 19.4L12 24.7Z" fill="var(--accent)"/>
+            <path d="M23.5 17.3L25.1 18.3L23.3 21.7L22 21Z" fill="var(--logo-fg)"/>
+            <path d="M15.2 13.7L18 14.3L16.4 15.6Z" fill="var(--accent)"/>
+            <path d="M15.6 20.9L18.6 18.4L22 19.9L20.1 22.5Z" fill="var(--accent)"/>
+            <path d="M17.8 22.1C20.3 22.3 22.3 20.8 22.5 16.5C21.4 18.8 19.9 20 17.6 20.3Z" fill="var(--logo-fg)"/>
+            <polygon points="22.4,6.4 23.1,8.3 25.1,8.3 23.5,9.5 24.1,11.4 22.4,10.2 20.7,11.4 21.3,9.5 19.7,8.3 21.7,8.3" fill="var(--logo-fg)"/>
+          </svg>
+          <span>120 px</span>
+        </div>
+        <div class="lp-stage lp-stage-tg">
+          <div class="lp-tg-circle">
+            <svg viewBox="0 0 32 32" width="76" height="76" fill="none">
+              <circle cx="16" cy="16" r="14.5" fill="var(--accent)"/>
+              <circle cx="16" cy="16" r="12.7" fill="none" stroke="var(--logo-fg)" stroke-width="0.75" opacity="0.42"/>
+              <path d="M6.2 23L6.5 17.6L9.1 15.8L7.5 13.8L11 12.3L9.8 10L13.8 9.8L16.6 11.6L22.6 16.6L21.3 19.4L18.2 18.7L15.8 20.5L18.4 21.3L20.3 22.5L19.2 23.6L14.4 22.5L11.7 24.7H6.6Z" fill="var(--logo-fg)"/>
+              <path d="M11.7 11.6L11.4 7.3L15.1 10.7Z" fill="var(--logo-fg)"/>
+              <path d="M12.5 10.8L12.3 8.8L14 10.4Z" fill="var(--accent)"/>
+              <path d="M9.7 24.7L13.5 19.4L12 24.7Z" fill="var(--accent)"/>
+              <path d="M23.5 17.3L25.1 18.3L23.3 21.7L22 21Z" fill="var(--logo-fg)"/>
+              <path d="M15.2 13.7L18 14.3L16.4 15.6Z" fill="var(--accent)"/>
+              <path d="M15.6 20.9L18.6 18.4L22 19.9L20.1 22.5Z" fill="var(--accent)"/>
+              <path d="M17.8 22.1C20.3 22.3 22.3 20.8 22.5 16.5C21.4 18.8 19.9 20 17.6 20.3Z" fill="var(--logo-fg)"/>
+              <polygon points="22.4,6.4 23.1,8.3 25.1,8.3 23.5,9.5 24.1,11.4 22.4,10.2 20.7,11.4 21.3,9.5 19.7,8.3 21.7,8.3" fill="var(--logo-fg)"/>
+            </svg>
+          </div>
+          <span>Telegram круг</span>
+        </div>
+      </div>
+      <div class="lp-header-mock">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+          <circle cx="16" cy="16" r="14.5" fill="var(--accent)"/>
+          <circle cx="16" cy="16" r="12.7" fill="none" stroke="var(--logo-fg)" stroke-width="0.75" opacity="0.42"/>
+          <path d="M6.2 23L6.5 17.6L9.1 15.8L7.5 13.8L11 12.3L9.8 10L13.8 9.8L16.6 11.6L22.6 16.6L21.3 19.4L18.2 18.7L15.8 20.5L18.4 21.3L20.3 22.5L19.2 23.6L14.4 22.5L11.7 24.7H6.6Z" fill="var(--logo-fg)"/>
+          <path d="M11.7 11.6L11.4 7.3L15.1 10.7Z" fill="var(--logo-fg)"/>
+          <path d="M12.5 10.8L12.3 8.8L14 10.4Z" fill="var(--accent)"/>
+          <path d="M9.7 24.7L13.5 19.4L12 24.7Z" fill="var(--accent)"/>
+          <path d="M23.5 17.3L25.1 18.3L23.3 21.7L22 21Z" fill="var(--logo-fg)"/>
+          <path d="M15.2 13.7L18 14.3L16.4 15.6Z" fill="var(--accent)"/>
+          <path d="M15.6 20.9L18.6 18.4L22 19.9L20.1 22.5Z" fill="var(--accent)"/>
+          <path d="M17.8 22.1C20.3 22.3 22.3 20.8 22.5 16.5C21.4 18.8 19.9 20 17.6 20.3Z" fill="var(--logo-fg)"/>
+          <polygon points="22.4,6.4 23.1,8.3 25.1,8.3 23.5,9.5 24.1,11.4 22.4,10.2 20.7,11.4 21.3,9.5 19.7,8.3 21.7,8.3" fill="var(--logo-fg)"/>
+        </svg>
+        <span class="brand-title">{{ site.Title }}</span>
+      </div>
+      <button class="btn lp-apply" type="button" data-set-logo="v2" aria-pressed="false">Примерить на сайте</button>
+    </article>
+
+    <article class="lp-card" data-logo-card="v3">
+      <div class="lp-card-head">
+        <div>
+          <h3>В3. Геральдический анфас</h3>
+          <p>Симметричный издательский щит с парой клыков</p>
+        </div>
+      </div>
+      <div class="lp-stages">
+        <div class="lp-stage lp-stage-big">
+          <svg class="logo" viewBox="0 0 32 32" width="120" height="120" fill="none">
+            <path d="M5.5 3.8H26.5A1.8 1.8 0 0 1 28.3 5.6V15.8C28.3 22 23.4 26.2 16 28.8C8.6 26.2 3.7 22 3.7 15.8V5.6A1.8 1.8 0 0 1 5.5 3.8Z" fill="var(--accent)"/>
+            <path d="M7.8 7.5L12.6 10.6H19.4L24.2 7.5L22.2 13.2L23.5 16.2L20.2 20.3L18.2 23H13.8L11.8 20.3L8.5 16.2L9.8 13.2Z" fill="var(--logo-fg)"/>
+            <path d="M11 13.4L14.4 14.8L12.3 15.8Z" fill="var(--accent)"/>
+            <path d="M21 13.4L17.6 14.8L19.7 15.8Z" fill="var(--accent)"/>
+            <path d="M12.5 11.8L16 13.4L19.5 11.8L16 12.6Z" fill="var(--accent)"/>
+            <rect x="13.4" y="18.1" width="5.2" height="3.4" rx="1.4" fill="var(--accent)"/>
+            <rect x="14.5" y="19" width="0.95" height="1.6" rx="0.4" fill="var(--logo-fg)"/>
+            <rect x="16.55" y="19" width="0.95" height="1.6" rx="0.4" fill="var(--logo-fg)"/>
+            <path d="M12.5 21.7C9.4 21.3 7.7 19.3 7.1 15.4C8.7 17.7 10.2 19.2 13 19.7Z" fill="var(--logo-fg)"/>
+            <path d="M19.5 21.7C22.6 21.3 24.3 19.3 24.9 15.4C23.3 17.7 21.8 19.2 19 19.7Z" fill="var(--logo-fg)"/>
+          </svg>
+          <span>120 px</span>
+        </div>
+        <div class="lp-stage lp-stage-tg">
+          <div class="lp-tg-circle">
+            <svg viewBox="0 0 32 32" width="76" height="76" fill="none">
+              <path d="M5.5 3.8H26.5A1.8 1.8 0 0 1 28.3 5.6V15.8C28.3 22 23.4 26.2 16 28.8C8.6 26.2 3.7 22 3.7 15.8V5.6A1.8 1.8 0 0 1 5.5 3.8Z" fill="var(--accent)"/>
+              <path d="M7.8 7.5L12.6 10.6H19.4L24.2 7.5L22.2 13.2L23.5 16.2L20.2 20.3L18.2 23H13.8L11.8 20.3L8.5 16.2L9.8 13.2Z" fill="var(--logo-fg)"/>
+              <path d="M11 13.4L14.4 14.8L12.3 15.8Z" fill="var(--accent)"/>
+              <path d="M21 13.4L17.6 14.8L19.7 15.8Z" fill="var(--accent)"/>
+              <path d="M12.5 11.8L16 13.4L19.5 11.8L16 12.6Z" fill="var(--accent)"/>
+              <rect x="13.4" y="18.1" width="5.2" height="3.4" rx="1.4" fill="var(--accent)"/>
+              <rect x="14.5" y="19" width="0.95" height="1.6" rx="0.4" fill="var(--logo-fg)"/>
+              <rect x="16.55" y="19" width="0.95" height="1.6" rx="0.4" fill="var(--logo-fg)"/>
+              <path d="M12.5 21.7C9.4 21.3 7.7 19.3 7.1 15.4C8.7 17.7 10.2 19.2 13 19.7Z" fill="var(--logo-fg)"/>
+              <path d="M19.5 21.7C22.6 21.3 24.3 19.3 24.9 15.4C23.3 17.7 21.8 19.2 19 19.7Z" fill="var(--logo-fg)"/>
+            </svg>
+          </div>
+          <span>Telegram круг</span>
+        </div>
+      </div>
+      <div class="lp-header-mock">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+          <path d="M5.5 3.8H26.5A1.8 1.8 0 0 1 28.3 5.6V15.8C28.3 22 23.4 26.2 16 28.8C8.6 26.2 3.7 22 3.7 15.8V5.6A1.8 1.8 0 0 1 5.5 3.8Z" fill="var(--accent)"/>
+          <path d="M7.8 7.5L12.6 10.6H19.4L24.2 7.5L22.2 13.2L23.5 16.2L20.2 20.3L18.2 23H13.8L11.8 20.3L8.5 16.2L9.8 13.2Z" fill="var(--logo-fg)"/>
+          <path d="M11 13.4L14.4 14.8L12.3 15.8Z" fill="var(--accent)"/>
+          <path d="M21 13.4L17.6 14.8L19.7 15.8Z" fill="var(--accent)"/>
+          <path d="M12.5 11.8L16 13.4L19.5 11.8L16 12.6Z" fill="var(--accent)"/>
+          <rect x="13.4" y="18.1" width="5.2" height="3.4" rx="1.4" fill="var(--accent)"/>
+          <rect x="14.5" y="19" width="0.95" height="1.6" rx="0.4" fill="var(--logo-fg)"/>
+          <rect x="16.55" y="19" width="0.95" height="1.6" rx="0.4" fill="var(--logo-fg)"/>
+          <path d="M12.5 21.7C9.4 21.3 7.7 19.3 7.1 15.4C8.7 17.7 10.2 19.2 13 19.7Z" fill="var(--logo-fg)"/>
+          <path d="M19.5 21.7C22.6 21.3 24.3 19.3 24.9 15.4C23.3 17.7 21.8 19.2 19 19.7Z" fill="var(--logo-fg)"/>
+        </svg>
+        <span class="brand-title">{{ site.Title }}</span>
+      </div>
+      <button class="btn lp-apply" type="button" data-set-logo="v3" aria-pressed="false">Примерить на сайте</button>
+    </article>
+
+    <article class="lp-card" data-logo-card="v4">
+      <div class="lp-card-head">
+        <div>
+          <h3>В4. Монограмма КК</h3>
+          <p>Строгий конструктивистский знак без фигуры зверя</p>
+        </div>
+      </div>
+      <div class="lp-stages">
+        <div class="lp-stage lp-stage-big">
+          <svg class="logo" viewBox="0 0 32 32" width="120" height="120" fill="none">
+            <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="var(--accent)"/>
+            <path d="M5.6 7.4H9.1V14.4L14 7.4H18.2L12.3 15.7L18 24.6H13.7L9.1 17.2V24.6H5.6Z" fill="var(--logo-fg)"/>
+            <path d="M16.4 10.4H19.7V15.6L24.1 10.4H27.7L22.3 16.9L27.6 24.6H23.6L19.7 18.7V24.6H16.4Z" fill="var(--logo-fg)"/>
+            <polygon points="24.2,5.1 24.8,6.7 26.5,6.7 25.1,7.7 25.6,9.4 24.2,8.4 22.8,9.4 23.3,7.7 21.9,6.7 23.6,6.7" fill="var(--logo-fg)"/>
+          </svg>
+          <span>120 px</span>
+        </div>
+        <div class="lp-stage lp-stage-tg">
+          <div class="lp-tg-circle">
+            <svg viewBox="0 0 32 32" width="76" height="76" fill="none">
+              <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="var(--accent)"/>
+              <path d="M5.6 7.4H9.1V14.4L14 7.4H18.2L12.3 15.7L18 24.6H13.7L9.1 17.2V24.6H5.6Z" fill="var(--logo-fg)"/>
+              <path d="M16.4 10.4H19.7V15.6L24.1 10.4H27.7L22.3 16.9L27.6 24.6H23.6L19.7 18.7V24.6H16.4Z" fill="var(--logo-fg)"/>
+              <polygon points="24.2,5.1 24.8,6.7 26.5,6.7 25.1,7.7 25.6,9.4 24.2,8.4 22.8,9.4 23.3,7.7 21.9,6.7 23.6,6.7" fill="var(--logo-fg)"/>
+            </svg>
+          </div>
+          <span>Telegram круг</span>
+        </div>
+      </div>
+      <div class="lp-header-mock">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+          <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="var(--accent)"/>
+          <path d="M5.6 7.4H9.1V14.4L14 7.4H18.2L12.3 15.7L18 24.6H13.7L9.1 17.2V24.6H5.6Z" fill="var(--logo-fg)"/>
+          <path d="M16.4 10.4H19.7V15.6L24.1 10.4H27.7L22.3 16.9L27.6 24.6H23.6L19.7 18.7V24.6H16.4Z" fill="var(--logo-fg)"/>
+          <polygon points="24.2,5.1 24.8,6.7 26.5,6.7 25.1,7.7 25.6,9.4 24.2,8.4 22.8,9.4 23.3,7.7 21.9,6.7 23.6,6.7" fill="var(--logo-fg)"/>
+        </svg>
+        <span class="brand-title">{{ site.Title }}</span>
+      </div>
+      <button class="btn lp-apply" type="button" data-set-logo="v4" aria-pressed="false">Примерить на сайте</button>
+    </article>
+  </div>
+</section>
+
+<section class="wrap lp-section" aria-label="Детализированные эмблемы">
+  <div class="lp-head">
+    <h2 class="section-label">Серия 2 · Художественные эмблемы (готовы для аватарки Telegram; победителя можно перевести в чистый вектор)</h2>
+  </div>
+  <div class="lp-grid">
+    {{- $aiList := slice
+      (dict "id" "ai1" "title" "ИИ-1. Гравюрный вепрь в щите" "desc" "Рубленая двухцветная пластика, отлично читается и в миниатюре" "src" ("preview/ai-logo-1.png" | relURL))
+      (dict "id" "ai2" "title" "ИИ-2. Круглая советская печать" "desc" "Ксилография со звездой — идеально ложится в круг Telegram" "src" ("preview/ai-logo-2.png" | relURL))
+      (dict "id" "ai3" "title" "ИИ-3. Геральдический щит анфас" "desc" "Строгий журнальный колофон в духе академических изданий" "src" ("preview/ai-logo-3.png" | relURL))
+      (dict "id" "ai4" "title" "ИИ-4. Авангардная монограмма КК" "desc" "Дух журналов 1920-х годов со стилизованным клыком и звездой" "src" ("preview/ai-logo-4.png" | relURL))
+    -}}
+    {{- range $aiList }}
+    <article class="lp-card" data-logo-card="{{ .id }}">
+      <div class="lp-card-head">
+        <div>
+          <h3>{{ .title }}</h3>
+          <p>{{ .desc }}</p>
+        </div>
+      </div>
+      <div class="lp-stages">
+        <div class="lp-stage lp-stage-big">
+          <img src="{{ .src }}" alt="{{ .title }}" width="120" height="120" loading="lazy">
+          <span>120 px</span>
+        </div>
+        <div class="lp-stage lp-stage-tg">
+          <div class="lp-tg-circle">
+            <img src="{{ .src }}" alt="" width="76" height="76" loading="lazy">
+          </div>
+          <span>Telegram круг</span>
+        </div>
+      </div>
+      <div class="lp-header-mock">
+        <img src="{{ .src }}" alt="" width="28" height="28" loading="lazy">
+        <span class="brand-title">{{ site.Title }}</span>
+      </div>
+      <button class="btn lp-apply" type="button" data-set-logo="{{ .id }}" aria-pressed="false">Примерить на сайте</button>
+    </article>
+    {{- end }}
+  </div>
+</section>
+
+<section class="wrap lp-section lp-notes" aria-label="Что улучшено в дизайне сайта">
+  <div class="about-inner">
+    <p class="section-label">Что ещё протестировать на этой ветке</p>
+    <div class="lp-checklist">
+      <p><strong>1. Шапка и заголовок издания:</strong> название в шапке теперь набрано журнальной антиквой <code>Literata</code>, подсвечивается активный раздел, а на смартфоне название больше не скрывается на главной и в архиве.</p>
+      <p><strong>2. Карточки статей без видео:</strong> вместо мелкого дубликата заголовка из <code>og/*.png</code> рисуются тёмно- и светло-адаптивные журнальные обложки с рубрикой, тегами и временем чтения.</p>
+      <p><strong>3. Разгруженная шапка статьи:</strong> наверху оставлены только компактные <code>Скачать PDF</code>, <code>Поделиться</code> и <code>Копировать ссылку</code>, а кнопки соцсетей вынесены в конец статьи.</p>
+      <p><strong>4. Оглавление на ноутбуках (1080–1299 px):</strong> боковое содержание теперь включается раньше, не дожидаясь широких мониторов 1300 px+.</p>
+      <p><strong>5. Возврат листалки «Новее / Старее» и расширенный подвал:</strong> хронологические переходы снова видны под блоком «Читайте также».</p>
+    </div>
+    <div class="list-actions">
+      <a class="btn btn-primary" href="{{ "/" | relURL }}">Проверить на главной →</a>
+      {{ with $textArticle }}<a class="btn" href="{{ .RelPermalink }}">Открыть текстовую статью →</a>{{ end }}
+      {{ with $videoArticle }}<a class="btn" href="{{ .RelPermalink }}">Открыть видеоразбор →</a>{{ end }}
+    </div>
+  </div>
+</section>
+{{ end }}

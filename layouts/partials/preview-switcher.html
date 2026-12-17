@@ -1,0 +1,24 @@
+<aside class="preview-bar" id="preview-bar" aria-label="Переключатель превью логотипа"
+  data-ai1="{{ "preview/ai-logo-1.png" | relURL }}"
+  data-ai2="{{ "preview/ai-logo-2.png" | relURL }}"
+  data-ai3="{{ "preview/ai-logo-3.png" | relURL }}"
+  data-ai4="{{ "preview/ai-logo-4.png" | relURL }}">
+  <div class="preview-bar-inner">
+    <span class="preview-bar-label">Тест логотипа:</span>
+    <div class="preview-bar-btns" role="group" aria-label="Варианты логотипа">
+      <button type="button" class="pb-btn is-active" data-set-logo="v1" aria-pressed="true">В1</button>
+      <button type="button" class="pb-btn" data-set-logo="v2" aria-pressed="false">В2</button>
+      <button type="button" class="pb-btn" data-set-logo="v3" aria-pressed="false">В3</button>
+      <button type="button" class="pb-btn" data-set-logo="v4" aria-pressed="false">В4</button>
+      <span class="pb-sep" aria-hidden="true"></span>
+      <button type="button" class="pb-btn" data-set-logo="ai1" aria-pressed="false">ИИ-1</button>
+      <button type="button" class="pb-btn" data-set-logo="ai2" aria-pressed="false">ИИ-2</button>
+      <button type="button" class="pb-btn" data-set-logo="ai3" aria-pressed="false">ИИ-3</button>
+      <button type="button" class="pb-btn" data-set-logo="ai4" aria-pressed="false">ИИ-4</button>
+    </div>
+    {{ with site.GetPage "/logo-preview" }}
+    <a class="pb-all" href="{{ .RelPermalink }}">Все 8 →</a>
+    {{ end }}
+    <button type="button" class="pb-close" data-pb-toggle aria-label="Свернуть панель превью" title="Свернуть панель превью">✕</button>
+  </div>
+</aside>

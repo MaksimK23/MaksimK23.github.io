@@ -9,6 +9,7 @@
   <main id="main">
     {{ block "main" . }}{{ end }}
   </main>
+  {{ partial "preview-switcher.html" . }}
   {{ partial "footer.html" . }}
   {{ $jsEntry := cond (and .IsPage (eq .Section "articles")) "js/main.js" "js/site-entry.js" }}
   {{ with resources.Get $jsEntry }}
