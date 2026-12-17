@@ -142,20 +142,24 @@ export function initSite() {
     if (img.complete && img.naturalWidth <= 120) stepFallback();
   });
 
-  /* ═════════ Переключатель превью (печати П1–П6, карточки К1–К4, главная Ш1–Ш4) ═════════ */
+  /* ═════════ Переключатель превью (6 версий П1 + 4 главных карточки Г1–Г4 при Ш3+К1) ═════════ */
   var previewBar = document.getElementById('preview-bar');
   var logoSlots = document.querySelectorAll('.logo-slot');
   if (previewBar && logoSlots.length) {
     var SEAL_LABELS = {
-      p1: 'П1 · ИИ-2 (Базовая)',
-      p2: 'П2 · Книга науки',
-      p3: 'П3 · Вепрь в рывке',
-      p4: 'П4 · Шестерня и колосья',
-      p5: 'П5 · Красный на графите',
-      p6: 'П6 · Разрывающий оковы'
+      p1: 'П1 · Базовый (со звездой)',
+      p2: 'П2 · Чистый (без звезды)',
+      p3: 'П3 · Двойной печатный обод',
+      p4: 'П4 · Конструктивистские лучи',
+      p5: 'П5 · Пламя «Искра»',
+      p6: 'П6 · Книга теории'
     };
-    var CARD_LABELS = { c1: 'К1 · Без заглушек', c2: 'К2 · Брошюра', c3: 'К3 · Чистая лента', c4: 'К4 · Крупная печать' };
-    var HERO_LABELS = { h1: 'Ш1 · Чистая', h2: 'Ш2 · С печатью', h3: 'Ш3 · Титул', h4: 'Ш4 · Компакт' };
+    var FEATURED_LABELS = {
+      f1: 'Г1 · Полная карточка',
+      f2: 'Г2 · Две колонки',
+      f3: 'Г3 · По центру',
+      f4: 'Г4 · Открытая передовица'
+    };
 
     function syncGroup(attr, cardAttr, val) {
       document.querySelectorAll('[' + attr + ']').forEach(function (btn) {
@@ -185,43 +189,35 @@ export function initSite() {
         favicon.href = url;
       }
       syncGroup('data-set-logo', 'data-logo-card', id);
-      try { localStorage.setItem('rb_preview_seal', id); } catch (e) {}
+      try { localStorage.setItem('rb_preview_p1_ver', id); } catch (e) {}
       if (announce) notify('Печать: ' + (SEAL_LABELS[id] || id));
     }
 
-    function applyCardMode(mode, announce) {
-      if (!CARD_LABELS[mode]) mode = 'c1';
-      root.setAttribute('data-card-mode', mode);
-      syncGroup('data-set-cards', 'data-cards-card', mode);
-      try { localStorage.setItem('rb_preview_cards', mode); } catch (e) {}
-      if (announce) notify('Карточки: ' + CARD_LABELS[mode]);
+    function applyFeaturedMode(mode, announce) {
+      if (!FEATURED_LABELS[mode]) mode = 'f1';
+      root.setAttribute('data-featured-mode', mode);
+      syncGroup('data-set-featured', 'data-featured-card', mode);
+      try { localStorage.setItem('rb_preview_featured', mode); } catch (e) {}
+      if (announce) notify('Главная карточка: ' + FEATURED_LABELS[mode]);
     }
 
-    function applyHeroMode(mode, announce) {
-      if (!HERO_LABELS[mode]) mode = 'h2';
-      root.setAttribute('data-hero-mode', mode);
-      syncGroup('data-set-hero', 'data-hero-card', mode);
-      try { localStorage.setItem('rb_preview_hero', mode); } catch (e) {}
-      if (announce) notify('Шапка: ' + HERO_LABELS[mode]);
-    }
+    // Фиксируем выбранную пользователем базу Ш3 + К1
+    root.setAttribute('data-card-mode', 'c1');
+    root.setAttribute('data-hero-mode', 'h3');
 
-    var savedSeal = 'p1', savedCards = 'c1', savedHero = 'h2';
+    var savedSeal = 'p1', savedFeatured = 'f1';
     try {
-      savedSeal = localStorage.getItem('rb_preview_seal') || 'p1';
-      savedCards = localStorage.getItem('rb_preview_cards') || 'c1';
-      savedHero = localStorage.getItem('rb_preview_hero') || 'h2';
+      savedSeal = localStorage.getItem('rb_preview_p1_ver') || 'p1';
+      savedFeatured = localStorage.getItem('rb_preview_featured') || 'f1';
     } catch (e) {}
     applyPreviewSeal(savedSeal, false);
-    applyCardMode(savedCards, false);
-    applyHeroMode(savedHero, false);
+    applyFeaturedMode(savedFeatured, false);
 
     document.addEventListener('click', function (e) {
       var logoBtn = e.target.closest('[data-set-logo]');
       if (logoBtn) { applyPreviewSeal(logoBtn.dataset.setLogo, true); return; }
-      var cardBtn = e.target.closest('[data-set-cards]');
-      if (cardBtn) { applyCardMode(cardBtn.dataset.setCards, true); return; }
-      var heroBtn = e.target.closest('[data-set-hero]');
-      if (heroBtn) { applyHeroMode(heroBtn.dataset.setHero, true); return; }
+      var featBtn = e.target.closest('[data-set-featured]');
+      if (featBtn) { applyFeaturedMode(featBtn.dataset.setFeatured, true); return; }
 
       var toggleBtn = e.target.closest('[data-pb-toggle]');
       if (toggleBtn || (previewBar.classList.contains('is-collapsed') && e.target.closest('.preview-bar-label'))) {

@@ -7,35 +7,28 @@
   data-p6="{{ "preview/seal-6.png" | relURL }}">
   <div class="preview-bar-inner">
     <div class="preview-bar-top">
-      <span class="preview-bar-label">Тест дизайна</span>
+      <span class="preview-bar-label">Тест: печать и главная</span>
       {{ with site.GetPage "/logo-preview" }}
       <a class="pb-all" href="{{ .RelPermalink }}">Все варианты →</a>
       {{ end }}
       <button type="button" class="pb-close" data-pb-toggle aria-label="Свернуть панель превью" title="Свернуть панель превью">✕</button>
     </div>
     <div class="preview-bar-rows">
-      <div class="preview-row" role="group" aria-label="Выбор печати">
+      <div class="preview-row" role="group" aria-label="Вариации печати П1">
         <span class="pr-lbl">Печать:</span>
-        <button type="button" class="pb-btn is-active" data-set-logo="p1" aria-pressed="true">П1★</button>
-        <button type="button" class="pb-btn" data-set-logo="p2" aria-pressed="false">П2</button>
-        <button type="button" class="pb-btn" data-set-logo="p3" aria-pressed="false">П3</button>
-        <button type="button" class="pb-btn" data-set-logo="p4" aria-pressed="false">П4</button>
-        <button type="button" class="pb-btn" data-set-logo="p5" aria-pressed="false">П5</button>
-        <button type="button" class="pb-btn" data-set-logo="p6" aria-pressed="false">П6</button>
+        <button type="button" class="pb-btn is-active" data-set-logo="p1" aria-pressed="true">П1 Звезда</button>
+        <button type="button" class="pb-btn" data-set-logo="p2" aria-pressed="false">П2 Чистый</button>
+        <button type="button" class="pb-btn" data-set-logo="p3" aria-pressed="false">П3 Обод</button>
+        <button type="button" class="pb-btn" data-set-logo="p4" aria-pressed="false">П4 Лучи</button>
+        <button type="button" class="pb-btn" data-set-logo="p5" aria-pressed="false">П5 Искра</button>
+        <button type="button" class="pb-btn" data-set-logo="p6" aria-pressed="false">П6 Книга</button>
       </div>
-      <div class="preview-row" role="group" aria-label="Режим карточек без видео">
-        <span class="pr-lbl">Карточки:</span>
-        <button type="button" class="pb-btn is-active" data-set-cards="c1" aria-pressed="true">К1 Чисто</button>
-        <button type="button" class="pb-btn" data-set-cards="c2" aria-pressed="false">К2 Брошюра</button>
-        <button type="button" class="pb-btn" data-set-cards="c3" aria-pressed="false">К3 Лента</button>
-        <button type="button" class="pb-btn" data-set-cards="c4" aria-pressed="false">К4 Печать</button>
-      </div>
-      <div class="preview-row" role="group" aria-label="Шапка главной страницы">
-        <span class="pr-lbl">Главная:</span>
-        <button type="button" class="pb-btn" data-set-hero="h1" aria-pressed="false">Ш1 Чисто</button>
-        <button type="button" class="pb-btn is-active" data-set-hero="h2" aria-pressed="true">Ш2 Печать</button>
-        <button type="button" class="pb-btn" data-set-hero="h3" aria-pressed="false">Ш3 Титул</button>
-        <button type="button" class="pb-btn" data-set-hero="h4" aria-pressed="false">Ш4 Полоса</button>
+      <div class="preview-row" role="group" aria-label="Главная карточка (при Ш3 + К1)">
+        <span class="pr-lbl">Карточка:</span>
+        <button type="button" class="pb-btn is-active" data-set-featured="f1" aria-pressed="true">Г1 Полная</button>
+        <button type="button" class="pb-btn" data-set-featured="f2" aria-pressed="false">Г2 2 кол.</button>
+        <button type="button" class="pb-btn" data-set-featured="f3" aria-pressed="false">Г3 Центр</button>
+        <button type="button" class="pb-btn" data-set-featured="f4" aria-pressed="false">Г4 Открытая</button>
       </div>
     </div>
   </div>

@@ -54,10 +54,8 @@
     document.documentElement.setAttribute('data-theme', t);
     var fs = localStorage.getItem('fs');
     if (fs) document.documentElement.setAttribute('data-fs', fs);
-    var cm = localStorage.getItem('rb_preview_cards');
-    if (cm) document.documentElement.setAttribute('data-card-mode', cm);
-    var hm = localStorage.getItem('rb_preview_hero');
-    if (hm) document.documentElement.setAttribute('data-hero-mode', hm);
+    var fm = localStorage.getItem('rb_preview_featured');
+    if (fm) document.documentElement.setAttribute('data-featured-mode', fm);
   })();
 </script>
 

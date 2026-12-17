@@ -9,23 +9,23 @@
 {{- end -}}
 
 <section class="wrap hero hero-sm">
-  <p class="eyebrow">Тестовая ветка · Превью дизайна</p>
-  <h1>6 круглых печатей и режимы главной</h1>
-  <p class="lede">Выберите печать, режим карточек без видео и шапку главной — все переключения мгновенно работают по всему тестовому сайту в светлой и тёмной темах.</p>
+  <p class="eyebrow">Тестовая ветка · Ш3 + К1 зафиксированы</p>
+  <h1>6 версий печати П1 и 4 главных карточки</h1>
+  <p class="lede">Вверху оставлена шапка «Ш3 Титул», в ленте — «К1 Чисто». Выберите финальную версию круглой печати (со звездой, без символов или с заменой звезды) и вид главной карточки.</p>
 </section>
 
-<section class="wrap lp-section" aria-label="Круглые советские печати (П1–П6)">
+<section class="wrap lp-section" aria-label="Шесть вариаций печати П1">
   <div class="lp-head">
-    <h2 class="section-label">1. Шесть круглых печатей (на базе выбранной ИИ-2)</h2>
+    <h2 class="section-label">1. Шесть вариаций выбранной печати П1</h2>
   </div>
   <div class="lp-grid">
     {{- $seals := slice
-      (dict "id" "p1" "tag" "Выбрано" "title" "П1. Классический профиль и звезда (ИИ-2)" "desc" "Базовый вариант, который вам понравился: профиль кабана со звездой на терракотовом круге" "src" ("preview/seal-1.png" | relURL))
-      (dict "id" "p2" "tag" "" "title" "П2. Вепрь и книга науки" "desc" "Гравюра в духе Госиздата 1920-х: кабан над раскрытой книгой с двойной каймой и звездой" "src" ("preview/seal-2.png" | relURL))
-      (dict "id" "p3" "tag" "" "title" "П3. Атакующий вепрь в рывке" "desc" "Динамичная композиция: вепрь в прыжке на фоне диагональных конструктивистских клиньев" "src" ("preview/seal-3.png" | relURL))
-      (dict "id" "p4" "tag" "" "title" "П4. Шестерня и колосья" "desc" "Классическая советская геральдическая печать: кайма из шестерни и колосьев, звезда вверху" "src" ("preview/seal-4.png" | relURL))
-      (dict "id" "p5" "tag" "" "title" "П5. Красный вепрь на графите" "desc" "Инверсный штамп: буквально «Красный Кабан» — алая гравюра внутри чёрного поля" "src" ("preview/seal-5.png" | relURL))
-      (dict "id" "p6" "tag" "" "title" "П6. Разрывающий оковы (3/4)" "desc" "Монументальная плакатная гравюра в духе Дейнеки и Моора: клыки разрывают цепь" "src" ("preview/seal-6.png" | relURL))
+      (dict "id" "p1" "tag" "Оригинал" "title" "П1. Базовый (со звездой)" "desc" "Исходный вариант П1 без изменений — эталон для сравнения" "src" ("preview/seal-1.png" | relURL))
+      (dict "id" "p2" "tag" "Без символов" "title" "П2. Чистый П1 (без звезды)" "desc" "Звезда убрана, вепрь слегка укрупнён (+6%) и сбалансирован внутри алого круга" "src" ("preview/seal-2.png" | relURL))
+      (dict "id" "p3" "tag" "Без символов" "title" "П3. Двойной печатный обод" "desc" "Без посторонних символов: чёрная печатная кайма и внутреннее кольцо, которое пересекает силуэт вепря" "src" ("preview/seal-3.png" | relURL))
+      (dict "id" "p4" "tag" "Без символов" "title" "П4. Конструктивистские лучи" "desc" "Без символов: динамичные плакатные клинья в верхнем правом поле позади вепря" "src" ("preview/seal-4.png" | relURL))
+      (dict "id" "p5" "tag" "Замена звезды" "title" "П5. Рубленое пламя «Искра»" "desc" "Звезда заменена угловатым языком пламени в той же ксилографической пластике" "src" ("preview/seal-5.png" | relURL))
+      (dict "id" "p6" "tag" "Замена звезды" "title" "П6. Раскрытая книга теории" "desc" "Звезда заменена чётким знаком раскрытой книги науки и политэкономии" "src" ("preview/seal-6.png" | relURL))
     -}}
     {{- range $seals }}
     <article class="lp-card" data-logo-card="{{ .id }}">
@@ -58,74 +58,38 @@
   </div>
 </section>
 
-<section class="wrap lp-section" aria-label="Варианты карточек без видео">
+<section class="wrap lp-section" aria-label="Варианты главной карточки">
   <div class="lp-head">
-    <h2 class="section-label">2. Как оформлять статьи без видео (вместо пустых плашек)</h2>
+    <h2 class="section-label">2. Четыре варианта главной карточки (под Ш3 Титул + К1 Чисто)</h2>
   </div>
   <div class="lp-options-grid">
-    <article class="lp-opt" data-cards-card="c1">
+    <article class="lp-opt" data-featured-card="f1">
       <div>
-        <h3>К1. Без заглушек (рекомендуется)</h3>
-        <p>Если у статьи нет видео или фото — никакой искусственной плашки справа. Главная статья идёт широким лидом с красной каймой, тегами и типом материала, а карточки в списке — чистая типографика.</p>
+        <h3>Г1. Полная карточка (во всю ширину)</h3>
+        <p>Занимает всю ширину сетки с верхней алой линейкой: сверху бейджи и дата по краям, посередине широкий заголовок и описание без пустого правого поля, внизу теги слева и кнопка справа.</p>
       </div>
-      <button class="btn lp-apply" type="button" data-set-cards="c1" aria-pressed="true">Включить К1</button>
+      <button class="btn lp-apply" type="button" data-set-featured="f1" aria-pressed="true">Включить Г1</button>
     </article>
-    <article class="lp-opt" data-cards-card="c2">
+    <article class="lp-opt" data-featured-card="f2">
       <div>
-        <h3>К2. Обложка-брошюра с выдержкой</h3>
-        <p>Вместо пустого поля — плотный журнальный разворот с двойной рамкой, печатью и живой вступительной цитатой из самой статьи (для новой статьи) или рубриками и объёмом (для списка).</p>
+        <h3>Г2. Две колонки (журнальный разворот)</h3>
+        <p>Внутри широкой карточки с верхней алой линейкой слева идёт крупный заголовок, а справа за тонкой вертикальной чертой — аннотация, теги и кнопка чтения.</p>
       </div>
-      <button class="btn lp-apply" type="button" data-set-cards="c2" aria-pressed="false">Включить К2</button>
+      <button class="btn lp-apply" type="button" data-set-featured="f2" aria-pressed="false">Включить Г2</button>
     </article>
-    <article class="lp-opt" data-cards-card="c3">
+    <article class="lp-opt" data-featured-card="f3">
       <div>
-        <h3>К3. Единая строгая журнальная лента</h3>
-        <p>Убирает правые миниатюры у всех карточек в списке «Все статьи» (оставляя превью только у главной видеостатьи). Все материалы выстраиваются в ровную академическую ленту с метками формата и тегами.</p>
+        <h3>Г3. По центру с двойной рамкой</h3>
+        <p>Полностью гармонирует с центрированным «Ш3 Титулом» сверху: тонкая внутренняя рамка, выравнивание по центру, крупный заголовок и собранный блок тегов с кнопкой.</p>
       </div>
-      <button class="btn lp-apply" type="button" data-set-cards="c3" aria-pressed="false">Включить К3</button>
+      <button class="btn lp-apply" type="button" data-set-featured="f3" aria-pressed="false">Включить Г3</button>
     </article>
-    <article class="lp-opt" data-cards-card="c4">
+    <article class="lp-opt" data-featured-card="f4">
       <div>
-        <h3>К4. Крупная печать издания</h3>
-        <p>Строгая минималистичная обложка: в центре прямоугольника — крупная круглая печать «Красного Кабана» и аккуратная плашка формата в пунктирной рамке.</p>
+        <h3>Г4. Открытая газетная передовица</h3>
+        <p>Без внешней коробки вообще: материал ложится прямо на полосу между линейками «Ш3 Титула» и списком статей в две плотные колонки с вертикальным разделителем.</p>
       </div>
-      <button class="btn lp-apply" type="button" data-set-cards="c4" aria-pressed="false">Включить К4</button>
-    </article>
-  </div>
-</section>
-
-<section class="wrap lp-section" aria-label="Варианты верха главной страницы">
-  <div class="lp-head">
-    <h2 class="section-label">3. Шапка главной страницы (без лишней строки над заголовком)</h2>
-  </div>
-  <div class="lp-options-grid">
-    <article class="lp-opt" data-hero-card="h1">
-      <div>
-        <h3>Ш1. Чистая классика</h3>
-        <p>Только заголовок «Красный Кабан», краткое описание, поиск, кнопка архива и «О проекте ↓». Никакой верхней дублирующей строки.</p>
-      </div>
-      <button class="btn lp-apply" type="button" data-set-hero="h1" aria-pressed="false">Включить Ш1</button>
-    </article>
-    <article class="lp-opt" data-hero-card="h2">
-      <div>
-        <h3>Ш2. С крупной печатью</h3>
-        <p>Слева от заголовка и описания стоит крупная выбранная круглая печать (84 px) — сразу задаёт лицо издания без лишних слов.</p>
-      </div>
-      <button class="btn lp-apply" type="button" data-set-hero="h2" aria-pressed="true">Включить Ш2</button>
-    </article>
-    <article class="lp-opt" data-hero-card="h3">
-      <div>
-        <h3>Ш3. Журнальный титул по центру</h3>
-        <p>Облик советского теоретического журнала: круглая печать и прописной заголовок по центру, а поиск и счётчик материалов («Архив издания: N материалов») — в газетной полосе с линейками.</p>
-      </div>
-      <button class="btn lp-apply" type="button" data-set-hero="h3" aria-pressed="false">Включить Ш3</button>
-    </article>
-    <article class="lp-opt" data-hero-card="h4">
-      <div>
-        <h3>Ш4. Компактная полоса</h3>
-        <p>Убирает дублирующий крупный заголовок с главной (название уже есть в шапке сайта) — слева миссия проекта, справа поиск. Статьи начинаются сразу на первом экране.</p>
-      </div>
-      <button class="btn lp-apply" type="button" data-set-hero="h4" aria-pressed="false">Включить Ш4</button>
+      <button class="btn lp-apply" type="button" data-set-featured="f4" aria-pressed="false">Включить Г4</button>
     </article>
   </div>
   <div class="list-actions">

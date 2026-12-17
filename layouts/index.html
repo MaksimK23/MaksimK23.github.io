@@ -30,27 +30,38 @@
 {{ $first := index . 0 }}
 {{ $t := partial "thumb.html" $first }}
 <section class="wrap featured {{ if $t.hasMedia }}has-media{{ else }}is-text-featured{{ end }}" aria-label="Новая статья">
-  <a class="featured-media{{ if $t.video }} is-video{{ end }}{{ if not $t.hasMedia }} is-editorial{{ end }}" href="{{ $first.RelPermalink }}" tabindex="-1" aria-hidden="true">
-    {{ if $t.hasMedia }}
+  {{ if $t.hasMedia }}
+  <a class="featured-media{{ if $t.video }} is-video{{ end }}" href="{{ $first.RelPermalink }}" tabindex="-1" aria-hidden="true">
     <img src="{{ $t.src }}" alt="" width="960" height="540" fetchpriority="high" decoding="async">
-    {{ else }}
-    {{ partial "cover-placeholder.html" (dict "page" $first "featured" true) }}
-    {{ end }}
     <span class="featured-badge">Новое</span>
   </a>
+  {{ end }}
   <div class="featured-body">
-    <div class="featured-inline-badges">
-      <span class="featured-badge-inline">Новое</span>
-      <span class="fmt-pill">{{ partial "format.html" $first }}</span>
+    <div class="ft-top">
+      <div class="featured-inline-badges">
+        <span class="featured-badge-inline">Новое</span>
+        <span class="fmt-pill">{{ partial "format.html" $first }}</span>
+      </div>
+      {{ partial "meta.html" $first }}
     </div>
-    {{ partial "meta.html" $first }}
-    <h2 class="featured-title"><a href="{{ $first.RelPermalink }}">{{ $first.Title }}</a></h2>
-    {{- $fdesc := $first.Description | plainify | htmlUnescape -}}
-    {{- if not $fdesc -}}{{- $fdesc = $first.Summary | plainify | htmlUnescape | truncate 220 -}}{{- end -}}
-    <p class="featured-desc">{{ $fdesc }}</p>
-    {{ with $t.source }}<p class="card-source"><span>Разбор видео</span>{{ . }}</p>{{ end }}
-    <div class="featured-tags-wrap">{{ partial "tags.html" $first }}</div>
-    <a class="btn btn-primary featured-cta" href="{{ $first.RelPermalink }}">Читать · {{ partial "reading-time.html" $first }} мин</a>
+    <div class="ft-grid">
+      <div class="ft-col-title">
+        <h2 class="featured-title"><a href="{{ $first.RelPermalink }}">{{ $first.Title }}</a></h2>
+        <div class="ft-col-meta">{{ partial "meta.html" $first }}</div>
+      </div>
+      <div class="ft-col-summary">
+        {{- $fdesc := $first.Description | plainify | htmlUnescape -}}
+        {{- if not $fdesc -}}{{- $fdesc = $first.Summary | plainify | htmlUnescape | truncate 240 -}}{{- end -}}
+        <p class="featured-desc">{{ $fdesc }}</p>
+        {{ with $t.source }}<p class="card-source"><span>Разбор видео</span>{{ . }}</p>{{ end }}
+        <div class="ft-foot">
+          <ul class="tags ft-tags">
+            {{ range first 5 ($first.GetTerms "tags") }}<li><a href="{{ .RelPermalink }}">#{{ .LinkTitle }}</a></li>{{ end }}
+          </ul>
+          <a class="btn btn-primary featured-cta" href="{{ $first.RelPermalink }}">Читать статью →</a>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
