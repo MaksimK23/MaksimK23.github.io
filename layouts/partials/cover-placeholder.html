@@ -2,27 +2,35 @@
 {{- $featured := .featured | default false -}}
 {{- $fmt := partial "format.html" $page -}}
 {{- $tags := slice -}}
-{{- range first 3 ($page.GetTerms "tags") -}}{{- $tags = $tags | append (printf "#%s" .LinkTitle) -}}{{- end -}}
-{{- $mins := partial "reading-time.html" $page -}}
+{{- range first 2 ($page.GetTerms "tags") -}}{{- $tags = $tags | append .LinkTitle -}}{{- end -}}
+{{- $rawExcerpt := $page.RawContent | replaceRE `(?s)^.*?##\s+Блок\s+1[^\n]*\n+` `` | replaceRE `(?m)^#+\s+.*$` `` | replaceRE `(?m)^>\s*` `` -}}
+{{- $excerpt := $rawExcerpt | markdownify | plainify | htmlUnescape | replaceRE `\[\d+(?:[-–,\s]+\d+)*\]` `` | replaceRE `\s+` ` ` | truncate 175 -}}
+{{- $words := len (findRE `[\p{L}\p{N}]+` ($page.RawContent | plainify)) -}}
 <div class="cover-card{{ if $featured }} is-featured{{ end }}" aria-hidden="true">
-  <div class="cover-card-top">
-    <span class="cover-fmt">
-      {{ if eq $fmt "Анализ документа" }}
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-      {{ else }}
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-      {{ end }}
-      <span>{{ $fmt }}</span>
-    </span>
-    <span class="cover-time">{{ $mins }} мин</span>
+  <div class="cover-pamphlet">
+    <div class="cp-head">
+      <span class="cp-brand">
+        <img class="js-active-seal" src="{{ "preview/seal-1.png" | relURL }}" alt="" width="20" height="20">
+        <span>Красный Кабан</span>
+      </span>
+      <span class="cp-fmt">{{ $fmt }}</span>
+    </div>
+    {{ if $featured }}
+    <p class="cp-excerpt">«{{ $excerpt }}»</p>
+    {{ else }}
+    <div class="cp-colophon">
+      <img class="js-active-seal" src="{{ "preview/seal-1.png" | relURL }}" alt="" width="34" height="34">
+      {{ with $tags }}<strong class="cp-topics">{{ delimit . " · " }}</strong>{{ end }}
+    </div>
+    {{ end }}
+    <div class="cp-foot">
+      <span>{{ with $tags }}{{ delimit . " · " }}{{ end }}</span>
+      <span>~{{ $words }} слов</span>
+    </div>
   </div>
-  {{ with $tags }}
-  <div class="cover-tags">{{ delimit . " · " }}</div>
-  {{ end }}
-  <svg class="cover-watermark" viewBox="0 0 32 32" fill="none">
-    <path d="M5 25L5.4 18.4L8.6 16.2L6.6 13.8L10.8 12L9.4 9.2L14 9L17.4 11.2L24.5 17.1L23 20.4L19.4 19.6L16.5 21.8L19.6 22.7L21.8 24.2L20.5 25.5L14.8 24.2L11.6 26.8H5.5Z" fill="currentColor"/>
-    <path d="M11.6 11.2L11.3 6L15.6 10Z" fill="currentColor"/>
-    <path d="M25.6 17.9L27.5 19.1L25.4 23.2L23.8 22.4Z" fill="currentColor"/>
-    <path d="M18.9 23.7C21.8 23.9 24.2 22.1 24.4 17C23.1 19.8 21.4 21.2 18.6 21.5Z" fill="currentColor"/>
-  </svg>
+  <div class="cover-emblem">
+    <span class="ce-rule" aria-hidden="true"></span>
+    <img class="js-active-seal ce-seal" src="{{ "preview/seal-1.png" | relURL }}" alt="" width="{{ cond $featured 118 68 }}" height="{{ cond $featured 118 68 }}">
+    <span class="ce-fmt">{{ $fmt }}</span>
+  </div>
 </div>

@@ -1,24 +1,42 @@
-<aside class="preview-bar" id="preview-bar" aria-label="Переключатель превью логотипа"
-  data-ai1="{{ "preview/ai-logo-1.png" | relURL }}"
-  data-ai2="{{ "preview/ai-logo-2.png" | relURL }}"
-  data-ai3="{{ "preview/ai-logo-3.png" | relURL }}"
-  data-ai4="{{ "preview/ai-logo-4.png" | relURL }}">
+<aside class="preview-bar" id="preview-bar" aria-label="Настройки тестового превью"
+  data-p1="{{ "preview/seal-1.png" | relURL }}"
+  data-p2="{{ "preview/seal-2.png" | relURL }}"
+  data-p3="{{ "preview/seal-3.png" | relURL }}"
+  data-p4="{{ "preview/seal-4.png" | relURL }}"
+  data-p5="{{ "preview/seal-5.png" | relURL }}"
+  data-p6="{{ "preview/seal-6.png" | relURL }}">
   <div class="preview-bar-inner">
-    <span class="preview-bar-label">Тест логотипа:</span>
-    <div class="preview-bar-btns" role="group" aria-label="Варианты логотипа">
-      <button type="button" class="pb-btn is-active" data-set-logo="v1" aria-pressed="true">В1</button>
-      <button type="button" class="pb-btn" data-set-logo="v2" aria-pressed="false">В2</button>
-      <button type="button" class="pb-btn" data-set-logo="v3" aria-pressed="false">В3</button>
-      <button type="button" class="pb-btn" data-set-logo="v4" aria-pressed="false">В4</button>
-      <span class="pb-sep" aria-hidden="true"></span>
-      <button type="button" class="pb-btn" data-set-logo="ai1" aria-pressed="false">ИИ-1</button>
-      <button type="button" class="pb-btn" data-set-logo="ai2" aria-pressed="false">ИИ-2</button>
-      <button type="button" class="pb-btn" data-set-logo="ai3" aria-pressed="false">ИИ-3</button>
-      <button type="button" class="pb-btn" data-set-logo="ai4" aria-pressed="false">ИИ-4</button>
+    <div class="preview-bar-top">
+      <span class="preview-bar-label">Тест дизайна</span>
+      {{ with site.GetPage "/logo-preview" }}
+      <a class="pb-all" href="{{ .RelPermalink }}">Все варианты →</a>
+      {{ end }}
+      <button type="button" class="pb-close" data-pb-toggle aria-label="Свернуть панель превью" title="Свернуть панель превью">✕</button>
     </div>
-    {{ with site.GetPage "/logo-preview" }}
-    <a class="pb-all" href="{{ .RelPermalink }}">Все 8 →</a>
-    {{ end }}
-    <button type="button" class="pb-close" data-pb-toggle aria-label="Свернуть панель превью" title="Свернуть панель превью">✕</button>
+    <div class="preview-bar-rows">
+      <div class="preview-row" role="group" aria-label="Выбор печати">
+        <span class="pr-lbl">Печать:</span>
+        <button type="button" class="pb-btn is-active" data-set-logo="p1" aria-pressed="true">П1★</button>
+        <button type="button" class="pb-btn" data-set-logo="p2" aria-pressed="false">П2</button>
+        <button type="button" class="pb-btn" data-set-logo="p3" aria-pressed="false">П3</button>
+        <button type="button" class="pb-btn" data-set-logo="p4" aria-pressed="false">П4</button>
+        <button type="button" class="pb-btn" data-set-logo="p5" aria-pressed="false">П5</button>
+        <button type="button" class="pb-btn" data-set-logo="p6" aria-pressed="false">П6</button>
+      </div>
+      <div class="preview-row" role="group" aria-label="Режим карточек без видео">
+        <span class="pr-lbl">Карточки:</span>
+        <button type="button" class="pb-btn is-active" data-set-cards="c1" aria-pressed="true">К1 Чисто</button>
+        <button type="button" class="pb-btn" data-set-cards="c2" aria-pressed="false">К2 Брошюра</button>
+        <button type="button" class="pb-btn" data-set-cards="c3" aria-pressed="false">К3 Лента</button>
+        <button type="button" class="pb-btn" data-set-cards="c4" aria-pressed="false">К4 Печать</button>
+      </div>
+      <div class="preview-row" role="group" aria-label="Шапка главной страницы">
+        <span class="pr-lbl">Главная:</span>
+        <button type="button" class="pb-btn" data-set-hero="h1" aria-pressed="false">Ш1 Чисто</button>
+        <button type="button" class="pb-btn is-active" data-set-hero="h2" aria-pressed="true">Ш2 Печать</button>
+        <button type="button" class="pb-btn" data-set-hero="h3" aria-pressed="false">Ш3 Титул</button>
+        <button type="button" class="pb-btn" data-set-hero="h4" aria-pressed="false">Ш4 Полоса</button>
+      </div>
+    </div>
   </div>
 </aside>

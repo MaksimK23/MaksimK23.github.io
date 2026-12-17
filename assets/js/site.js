@@ -142,83 +142,93 @@ export function initSite() {
     if (img.complete && img.naturalWidth <= 120) stepFallback();
   });
 
-  /* ═════════ Переключатель логотипов (тестовая ветка) ═════════ */
+  /* ═════════ Переключатель превью (печати П1–П6, карточки К1–К4, главная Ш1–Ш4) ═════════ */
   var previewBar = document.getElementById('preview-bar');
   var logoSlots = document.querySelectorAll('.logo-slot');
   if (previewBar && logoSlots.length) {
-    var VECTOR_LOGOS = {
-      v1: '<svg class="logo" viewBox="0 0 32 32" width="30" height="30" fill="none"><rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="var(--accent)"/><path d="M5 25L5.4 18.4L8.6 16.2L6.6 13.8L10.8 12L9.4 9.2L14 9L17.4 11.2L24.5 17.1L23 20.4L19.4 19.6L16.5 21.8L19.6 22.7L21.8 24.2L20.5 25.5L14.8 24.2L11.6 26.8H5.5Z" fill="var(--logo-fg)"/><path d="M11.6 11.2L11.3 6L15.6 10Z" fill="var(--logo-fg)"/><path d="M12.5 10.2L12.3 7.8L14.3 9.7Z" fill="var(--accent)"/><path d="M9.2 26.8L13.8 20.5L11.9 26.8Z" fill="var(--accent)"/><path d="M25.6 17.9L27.5 19.1L25.4 23.2L23.8 22.4Z" fill="var(--logo-fg)"/><path d="M15.8 13.7L19.2 14.4L17.2 16Z" fill="var(--accent)"/><path d="M16.2 22.2L19.8 19.2L23.8 21L21.6 24.2Z" fill="var(--accent)"/><path d="M18.9 23.7C21.8 23.9 24.2 22.1 24.4 17C23.1 19.8 21.4 21.2 18.6 21.5Z" fill="var(--logo-fg)"/></svg>',
-      v2: '<svg class="logo" viewBox="0 0 32 32" width="30" height="30" fill="none"><circle cx="16" cy="16" r="14.5" fill="var(--accent)"/><circle cx="16" cy="16" r="12.7" fill="none" stroke="var(--logo-fg)" stroke-width="0.75" opacity="0.42"/><path d="M6.2 23L6.5 17.6L9.1 15.8L7.5 13.8L11 12.3L9.8 10L13.8 9.8L16.6 11.6L22.6 16.6L21.3 19.4L18.2 18.7L15.8 20.5L18.4 21.3L20.3 22.5L19.2 23.6L14.4 22.5L11.7 24.7H6.6Z" fill="var(--logo-fg)"/><path d="M11.7 11.6L11.4 7.3L15.1 10.7Z" fill="var(--logo-fg)"/><path d="M12.5 10.8L12.3 8.8L14 10.4Z" fill="var(--accent)"/><path d="M9.7 24.7L13.5 19.4L12 24.7Z" fill="var(--accent)"/><path d="M23.5 17.3L25.1 18.3L23.3 21.7L22 21Z" fill="var(--logo-fg)"/><path d="M15.2 13.7L18 14.3L16.4 15.6Z" fill="var(--accent)"/><path d="M15.6 20.9L18.6 18.4L22 19.9L20.1 22.5Z" fill="var(--accent)"/><path d="M17.8 22.1C20.3 22.3 22.3 20.8 22.5 16.5C21.4 18.8 19.9 20 17.6 20.3Z" fill="var(--logo-fg)"/><polygon points="22.4,6.4 23.1,8.3 25.1,8.3 23.5,9.5 24.1,11.4 22.4,10.2 20.7,11.4 21.3,9.5 19.7,8.3 21.7,8.3" fill="var(--logo-fg)"/></svg>',
-      v3: '<svg class="logo" viewBox="0 0 32 32" width="30" height="30" fill="none"><path d="M5.5 3.8H26.5A1.8 1.8 0 0 1 28.3 5.6V15.8C28.3 22 23.4 26.2 16 28.8C8.6 26.2 3.7 22 3.7 15.8V5.6A1.8 1.8 0 0 1 5.5 3.8Z" fill="var(--accent)"/><path d="M7.8 7.5L12.6 10.6H19.4L24.2 7.5L22.2 13.2L23.5 16.2L20.2 20.3L18.2 23H13.8L11.8 20.3L8.5 16.2L9.8 13.2Z" fill="var(--logo-fg)"/><path d="M11 13.4L14.4 14.8L12.3 15.8Z" fill="var(--accent)"/><path d="M21 13.4L17.6 14.8L19.7 15.8Z" fill="var(--accent)"/><path d="M12.5 11.8L16 13.4L19.5 11.8L16 12.6Z" fill="var(--accent)"/><rect x="13.4" y="18.1" width="5.2" height="3.4" rx="1.4" fill="var(--accent)"/><rect x="14.5" y="19" width="0.95" height="1.6" rx="0.4" fill="var(--logo-fg)"/><rect x="16.55" y="19" width="0.95" height="1.6" rx="0.4" fill="var(--logo-fg)"/><path d="M12.5 21.7C9.4 21.3 7.7 19.3 7.1 15.4C8.7 17.7 10.2 19.2 13 19.7Z" fill="var(--logo-fg)"/><path d="M19.5 21.7C22.6 21.3 24.3 19.3 24.9 15.4C23.3 17.7 21.8 19.2 19 19.7Z" fill="var(--logo-fg)"/></svg>',
-      v4: '<svg class="logo" viewBox="0 0 32 32" width="30" height="30" fill="none"><rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="var(--accent)"/><path d="M5.6 7.4H9.1V14.4L14 7.4H18.2L12.3 15.7L18 24.6H13.7L9.1 17.2V24.6H5.6Z" fill="var(--logo-fg)"/><path d="M16.4 10.4H19.7V15.6L24.1 10.4H27.7L22.3 16.9L27.6 24.6H23.6L19.7 18.7V24.6H16.4Z" fill="var(--logo-fg)"/><polygon points="24.2,5.1 24.8,6.7 26.5,6.7 25.1,7.7 25.6,9.4 24.2,8.4 22.8,9.4 23.3,7.7 21.9,6.7 23.6,6.7" fill="var(--logo-fg)"/></svg>'
+    var SEAL_LABELS = {
+      p1: 'П1 · ИИ-2 (Базовая)',
+      p2: 'П2 · Книга науки',
+      p3: 'П3 · Вепрь в рывке',
+      p4: 'П4 · Шестерня и колосья',
+      p5: 'П5 · Красный на графите',
+      p6: 'П6 · Разрывающий оковы'
     };
-    var LOGO_LABELS = {
-      v1: 'В1 · Вепрь (Щит)',
-      v2: 'В2 · Красная печать',
-      v3: 'В3 · Геральдический анфас',
-      v4: 'В4 · Монограмма КК',
-      ai1: 'ИИ-1 · Гравюрный вепрь',
-      ai2: 'ИИ-2 · Круглая печать',
-      ai3: 'ИИ-3 · Геральдика анфас',
-      ai4: 'ИИ-4 · Авангард КК'
-    };
+    var CARD_LABELS = { c1: 'К1 · Без заглушек', c2: 'К2 · Брошюра', c3: 'К3 · Чистая лента', c4: 'К4 · Крупная печать' };
+    var HERO_LABELS = { h1: 'Ш1 · Чистая', h2: 'Ш2 · С печатью', h3: 'Ш3 · Титул', h4: 'Ш4 · Компакт' };
 
-    function applyPreviewLogo(id, announce) {
-      var isVector = Object.prototype.hasOwnProperty.call(VECTOR_LOGOS, id);
-      var aiUrl = !isVector ? previewBar.dataset[id] : '';
-      if (!isVector && !aiUrl) id = 'v1';
-
-      logoSlots.forEach(function (slot) {
-        if (VECTOR_LOGOS[id]) {
-          slot.innerHTML = VECTOR_LOGOS[id];
-        } else {
-          slot.innerHTML = '<img src="' + aiUrl + '" alt="" width="30" height="30">';
-        }
-      });
-
-      var favicon = document.querySelector('link[rel="icon"]');
-      if (favicon) {
-        if (VECTOR_LOGOS[id]) {
-          var staticSvg = VECTOR_LOGOS[id]
-            .replace('class="logo"', 'xmlns="http://www.w3.org/2000/svg"')
-            .replace(/var\(--accent\)/g, '#a8261b')
-            .replace(/var\(--logo-fg\)/g, '#fffdf8');
-          favicon.type = 'image/svg+xml';
-          favicon.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(staticSvg);
-        } else {
-          favicon.type = 'image/png';
-          favicon.href = aiUrl;
-        }
-      }
-
-      document.querySelectorAll('[data-set-logo]').forEach(function (btn) {
-        var active = btn.dataset.setLogo === id;
+    function syncGroup(attr, cardAttr, val) {
+      document.querySelectorAll('[' + attr + ']').forEach(function (btn) {
+        var active = btn.getAttribute(attr) === val;
         btn.classList.toggle('is-active', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
-      document.querySelectorAll('[data-logo-card]').forEach(function (card) {
-        card.classList.toggle('is-selected', card.dataset.logoCard === id);
-      });
-
-      try { localStorage.setItem('rb_preview_logo', id); } catch (e) {}
-      if (announce) notify('Логотип: ' + (LOGO_LABELS[id] || id));
+      if (cardAttr) {
+        document.querySelectorAll('[' + cardAttr + ']').forEach(function (card) {
+          card.classList.toggle('is-selected', card.getAttribute(cardAttr) === val);
+        });
+      }
     }
 
-    var savedLogo = 'v1';
-    try { savedLogo = localStorage.getItem('rb_preview_logo') || 'v1'; } catch (e) {}
-    applyPreviewLogo(savedLogo, false);
+    function applyPreviewSeal(id, announce) {
+      var url = previewBar.dataset[id];
+      if (!url) { id = 'p1'; url = previewBar.dataset.p1; }
+      logoSlots.forEach(function (slot) {
+        slot.innerHTML = '<img class="logo" src="' + url + '" alt="" width="30" height="30">';
+      });
+      document.querySelectorAll('img.js-active-seal').forEach(function (img) {
+        img.src = url;
+      });
+      var favicon = document.querySelector('link[rel="icon"]');
+      if (favicon && url) {
+        favicon.type = 'image/png';
+        favicon.href = url;
+      }
+      syncGroup('data-set-logo', 'data-logo-card', id);
+      try { localStorage.setItem('rb_preview_seal', id); } catch (e) {}
+      if (announce) notify('Печать: ' + (SEAL_LABELS[id] || id));
+    }
+
+    function applyCardMode(mode, announce) {
+      if (!CARD_LABELS[mode]) mode = 'c1';
+      root.setAttribute('data-card-mode', mode);
+      syncGroup('data-set-cards', 'data-cards-card', mode);
+      try { localStorage.setItem('rb_preview_cards', mode); } catch (e) {}
+      if (announce) notify('Карточки: ' + CARD_LABELS[mode]);
+    }
+
+    function applyHeroMode(mode, announce) {
+      if (!HERO_LABELS[mode]) mode = 'h2';
+      root.setAttribute('data-hero-mode', mode);
+      syncGroup('data-set-hero', 'data-hero-card', mode);
+      try { localStorage.setItem('rb_preview_hero', mode); } catch (e) {}
+      if (announce) notify('Шапка: ' + HERO_LABELS[mode]);
+    }
+
+    var savedSeal = 'p1', savedCards = 'c1', savedHero = 'h2';
+    try {
+      savedSeal = localStorage.getItem('rb_preview_seal') || 'p1';
+      savedCards = localStorage.getItem('rb_preview_cards') || 'c1';
+      savedHero = localStorage.getItem('rb_preview_hero') || 'h2';
+    } catch (e) {}
+    applyPreviewSeal(savedSeal, false);
+    applyCardMode(savedCards, false);
+    applyHeroMode(savedHero, false);
 
     document.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-set-logo]');
-      if (btn) {
-        applyPreviewLogo(btn.dataset.setLogo, true);
-        return;
-      }
+      var logoBtn = e.target.closest('[data-set-logo]');
+      if (logoBtn) { applyPreviewSeal(logoBtn.dataset.setLogo, true); return; }
+      var cardBtn = e.target.closest('[data-set-cards]');
+      if (cardBtn) { applyCardMode(cardBtn.dataset.setCards, true); return; }
+      var heroBtn = e.target.closest('[data-set-hero]');
+      if (heroBtn) { applyHeroMode(heroBtn.dataset.setHero, true); return; }
+
       var toggleBtn = e.target.closest('[data-pb-toggle]');
       if (toggleBtn || (previewBar.classList.contains('is-collapsed') && e.target.closest('.preview-bar-label'))) {
         var collapsed = !previewBar.classList.contains('is-collapsed');
         previewBar.classList.toggle('is-collapsed', collapsed);
-        if (toggleBtn) toggleBtn.textContent = collapsed ? '↗' : '✕';
+        var tb = previewBar.querySelector('[data-pb-toggle]');
+        if (tb) tb.textContent = collapsed ? '↗' : '✕';
         try { localStorage.setItem('rb_preview_collapsed', collapsed ? '1' : '0'); } catch (e) {}
       }
     });
