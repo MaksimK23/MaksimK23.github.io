@@ -19,9 +19,9 @@ summaryLength = 40
   # Ссылка на ваш Telegram-канал, например "https://t.me/krasny_kaban". Пусто — кнопка скрыта
   telegram_channel = "https://t.me/RedB0ar"
   # Адрес Cloudflare Worker для приёма обращений с формы /feedback/ (инструкция в docs/TELEGRAM_SETUP.md)
-  feedback_endpoint = ""
+  feedback_endpoint = "https://redboar-feedback.maksimklimushin2302.workers.dev"
   # Username Telegram-бота редакции без @ (опционально, для прямой ссылки рядом с формой)
-  telegram_bot = ""
+  telegram_bot = "RedBoarFeedbackBot"
   # Гибридный аудиоплеер на всех статьях: MP3 (если задано поле audio) или браузерный TTS
   audio_tts_all = true
 
