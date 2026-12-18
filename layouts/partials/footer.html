@@ -11,7 +11,6 @@
       {{ with site.GetPage "/search" }}<a href="{{ .RelPermalink }}">Поиск</a>{{ end }}
       <a href="{{ "index.xml" | relURL }}">RSS</a>
       {{ with site.Params.telegram_channel }}<a href="{{ . }}" target="_blank" rel="noopener">Telegram</a>{{ end }}
-      {{ with site.GetPage "/logo-preview" }}<a href="{{ .RelPermalink }}">Тест логотипов</a>{{ end }}
     </nav>
   </div>
 </footer>

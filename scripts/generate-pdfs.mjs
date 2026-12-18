@@ -20,7 +20,11 @@ import MathJax from 'mathjax';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FONTS_DIR = path.join(__dirname, 'fonts');
 const CACHE_DIR = path.resolve('.cache/pdf');
-const PDF_TEMPLATE_VERSION = 'redboar-pdf-v3';
+const PDF_TEMPLATE_VERSION = 'redboar-pdf-v4';
+const PDF_SEAL_INNER = fs.readFileSync(path.join(__dirname, '..', 'static', 'favicon.svg'), 'utf8')
+  .replace(/^<svg[^>]*>/i, '')
+  .replace(/<\/svg>\s*$/i, '')
+  .trim();
 
 /* ═════════ Утилиты экранирования и времени ═════════ */
 const escHtml = s => String(s ?? '')
@@ -1609,10 +1613,7 @@ a.pdf-ts {
   <header class="pdf-cover">
     <div class="pdf-masthead">
       <div class="pdf-brand">
-        <svg class="pdf-logo-badge" viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <rect width="56" height="56" rx="13" fill="#a8261b"/>
-          <path d="M19 14v28M39 14 21 28 39 42" stroke="#fffdf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-        </svg>
+        <svg class="pdf-logo-badge" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${PDF_SEAL_INNER}</svg>
         <span class="pdf-brand-name">${escHtml(job.site || 'Красный Кабан')}</span>
       </div>
       <div class="pdf-masthead-right">

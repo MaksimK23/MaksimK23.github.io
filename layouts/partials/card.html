@@ -4,7 +4,7 @@
 <article class="card {{ if $t.hasMedia }}has-media{{ else }}is-text-card{{ end }}" data-tags="{{ delimit $tags "|" }}" data-format="{{ $fmt }}">
   <div class="card-body">
     <div class="card-meta-row">
-      <span class="card-fmt-inline">{{ $fmt }}</span>
+      {{ if not $t.hasMedia }}<span class="card-fmt-inline">{{ $fmt }}</span>{{ end }}
       {{ partial "meta.html" . }}
     </div>
     <h2 class="card-title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
@@ -12,13 +12,11 @@
     {{- if not $desc -}}{{- $desc = .Summary | plainify | htmlUnescape | truncate 180 -}}{{- end -}}
     <p class="card-desc">{{ $desc }}</p>
     {{ with $t.source }}<p class="card-source"><span>Разбор видео</span>{{ . }}</p>{{ end }}
-    <div class="card-tags-inline">{{ partial "tags.html" . }}</div>
+    {{ if not $t.hasMedia }}<div class="card-tags-inline">{{ partial "tags.html" . }}</div>{{ end }}
   </div>
-  <a class="card-thumb{{ if $t.video }} is-video{{ end }}{{ if not $t.hasMedia }} is-editorial{{ end }}" href="{{ .RelPermalink }}" tabindex="-1" aria-hidden="true">
-    {{ if $t.hasMedia }}
+  {{ if $t.hasMedia }}
+  <a class="card-thumb{{ if $t.video }} is-video{{ end }}" href="{{ .RelPermalink }}" tabindex="-1" aria-hidden="true">
     <img src="{{ $t.src }}" alt="{{ .Params.image_alt | default (printf "Обложка статьи: %s" .Title) }}" loading="lazy" decoding="async" width="480" height="270">
-    {{ else }}
-    {{ partial "cover-placeholder.html" (dict "page" . "featured" false) }}
-    {{ end }}
   </a>
+  {{ end }}
 </article>
