@@ -73,8 +73,8 @@
     {{ end }}{{ end }}
 
     {{ if or .NextInSection .PrevInSection }}
-    <nav class="pager" aria-label="Другие статьи">
-      {{ with .NextInSection }}<a class="pager-link" href="{{ .RelPermalink }}"><span>← Новее</span>{{ .Title }}</a>{{ else }}<span></span>{{ end }}
+    <nav class="pager{{ if not (and .NextInSection .PrevInSection) }} is-single{{ end }}" aria-label="Другие статьи">
+      {{ with .NextInSection }}<a class="pager-link" href="{{ .RelPermalink }}"><span>← Новее</span>{{ .Title }}</a>{{ end }}
       {{ with .PrevInSection }}<a class="pager-link next" href="{{ .RelPermalink }}"><span>Старее →</span>{{ .Title }}</a>{{ end }}
     </nav>
     {{ end }}

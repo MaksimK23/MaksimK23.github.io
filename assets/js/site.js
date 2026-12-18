@@ -12,6 +12,20 @@ export function initSite() {
     try { localStorage.setItem('theme', next); } catch (e) {}
   });
 
+  // Шапка на главной: показываем печать и название только когда скрылся крупный титульный блок
+  var homeHeader = document.querySelector('.site-header.is-home-header');
+  var homeHeroMain = document.querySelector('.home-hero-main');
+  if (homeHeader && homeHeroMain) {
+    function syncHomeHeader() {
+      var headerH = homeHeader.offsetHeight || 60;
+      var rect = homeHeroMain.getBoundingClientRect();
+      homeHeader.classList.toggle('is-scrolled', rect.bottom <= headerH + 8);
+    }
+    syncHomeHeader();
+    window.addEventListener('scroll', syncHomeHeader, { passive: true });
+    window.addEventListener('resize', syncHomeHeader, { passive: true });
+  }
+
   // Поделиться
   document.querySelectorAll('.share').forEach(function (box) {
     var url = box.dataset.url || location.href, title = box.dataset.title || document.title;
