@@ -8,6 +8,12 @@ const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const CHANNEL_ID = (process.env.TELEGRAM_CHANNEL_ID || '@RedB0ar').trim();
 
 function resolveFeedbackUrl() {
+  const override = (process.env.TELEGRAM_FEEDBACK_URL || '').trim();
+  if (override) return override;
+  const channelSlug = CHANNEL_ID.replace(/^@/, '');
+  if (/^[A-Za-z0-9_]+$/.test(channelSlug)) {
+    return `https://t.me/${channelSlug}?direct`;
+  }
   let bot = (process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '');
   if (!bot && fs.existsSync('hugo.toml')) {
     const cfg = fs.readFileSync('hugo.toml', 'utf8');
@@ -360,6 +366,89 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
   }
 }
 
+function buildWelcomeMessage() {
+  const indexRaw = fs.readFileSync('content/_index.md', 'utf8');
+  const parsed = parseFrontMatter(indexRaw);
+  const tagline = (parsed && parsed.tagline) || '';
+  let siteTagline = tagline;
+  if (!siteTagline) {
+    const m = indexRaw.match(/^tagline:\s*["']([^"']*)["']/m);
+    if (m) siteTagline = m[1].trim();
+  }
+  const about = (parsed && parsed.body ? parsed.body : '').trim();
+  const feedbackUrl = resolveFeedbackUrl();
+  const parts = ['<b>Красный Кабан</b>'];
+  if (siteTagline) parts.push(`<i>${escapeHtml(siteTagline)}</i>`);
+  if (about) {
+    parts.push('');
+    parts.push(escapeHtml(about));
+  }
+  parts.push('');
+  parts.push(
+    'В канале публикуются анонсы разборов видео, документов, исторических событий и теоретических вопросов — со ссылками на полные статьи, проверенную библиографию и печатные PDF-версии на сайте.',
+  );
+  parts.push('');
+  parts.push('<b>Связь с редакцией</b>');
+  parts.push(
+    `Присылайте ссылки на ролики, темы для разбора и замечания по статьям в сообщения каналу или через <a href="${escapeHtml(SITE_URL)}/feedback/">форму на сайте</a>.`,
+  );
+
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        { text: 'Сайт redboar.blog', url: `${SITE_URL}/` },
+        { text: 'Написать в канал', url: feedbackUrl },
+      ],
+    ],
+  };
+
+  return { text: parts.join('\n'), replyMarkup };
+}
+
+async function handleWelcomePost(spec, { mode, dryRun }) {
+  const msgIdMatch = spec.match(/^welcome:(\d+)$/);
+  const messageId = msgIdMatch ? parseInt(msgIdMatch[1], 10) : 3;
+  const { text, replyMarkup } = buildWelcomeMessage();
+
+  if (dryRun) {
+    console.log(`--- DRY RUN (welcome ${mode} #${messageId}) ---`);
+    console.log('Channel:', CHANNEL_ID);
+    console.log('Text:\n' + text);
+    console.log('Buttons:', JSON.stringify(replyMarkup));
+    return;
+  }
+
+  if (mode === 'publish') {
+    await callTelegram('sendMessage', {
+      chat_id: CHANNEL_ID,
+      text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: false,
+      reply_markup: replyMarkup,
+    });
+    console.log(`Опубликован приветственный пост в ${CHANNEL_ID}`);
+    return;
+  }
+
+  try {
+    await callTelegram('editMessageText', {
+      chat_id: CHANNEL_ID,
+      message_id: messageId,
+      text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: false,
+      reply_markup: replyMarkup,
+    });
+    console.log(`Обновлён приветственный пост #${messageId} в ${CHANNEL_ID}`);
+  } catch (err) {
+    if (/message is not modified/i.test(err.message)) {
+      console.log(`Приветственный пост #${messageId} без изменений.`);
+    } else {
+      throw err;
+    }
+  }
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (!['publish', 'update', 'upsert'].includes(opts.mode)) {
@@ -369,6 +458,11 @@ async function main() {
   if (!opts.dryRun && !BOT_TOKEN) {
     console.error('Отсутствует TELEGRAM_BOT_TOKEN.');
     process.exit(2);
+  }
+
+  if (/^welcome(?::\d+)?$/.test(opts.article)) {
+    await handleWelcomePost(opts.article, { mode: opts.mode, dryRun: opts.dryRun });
+    return;
   }
 
   const targets = opts.article
