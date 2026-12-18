@@ -18,10 +18,15 @@ const F = {
   sansBold: path.join(FONTS, 'PT_Sans-Web-Bold.ttf'),
 };
 if (!fs.existsSync(DIR)) { console.log('Превью: заданий нет.'); process.exit(0); }
-const serif = opentype.loadSync(F.serif);
+function loadFont(filePath) {
+  const buf = fs.readFileSync(filePath);
+  return opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+}
+const serif = loadFont(F.serif);
+const sans = loadFont(F.sans);
 
 const W = 1200, H = 630, PADX = 96, MAXW = W - PADX * 2;
-const C = { bg: '#f6f3ec', ink: '#1d211f', muted: '#5d645f', accent: '#a8261b', soft: '#f4e0db' };
+const C = { bg: '#f6f3ec', ink: '#1d211f', muted: '#5d645f', border: '#e0dbcf', accent: '#a8261b', soft: '#f4e0db' };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function wrap(text, size, maxLines) {
@@ -69,7 +74,7 @@ fs.mkdirSync(CACHE_DIR, { recursive: true });
 let n = 0, cached = 0;
 for (const file of fs.readdirSync(DIR).filter(f => f.endsWith('.json'))) {
   const raw = fs.readFileSync(path.join(DIR, file), 'utf8');
-  const hash = crypto.createHash('sha1').update('og-seal-v2:').update(raw).digest('hex').slice(0, 16);
+  const hash = crypto.createHash('sha1').update('og-editorial-v3:').update(raw).digest('hex').slice(0, 16);
   const cacheFile = path.join(CACHE_DIR, `${hash}.png`);
   const outPng = path.join(DIR, file.replace(/\.json$/, '.png'));
   if (fs.existsSync(cacheFile)) {
@@ -80,32 +85,39 @@ for (const file of fs.readdirSync(DIR).filter(f => f.endsWith('.json'))) {
   }
   const job = JSON.parse(raw);
   // Подбираем размер заголовка, чтобы он поместился в 4 строки
-  let size = 72, lines;
+  let size = 70, lines;
   for (; size >= 46; size -= 2) {
     lines = wrap(job.title, size, 99);
     if (lines.length <= 4 && lines.every(l => serif.getAdvanceWidth(l, size) <= MAXW)) break;
   }
   lines = wrap(job.title, size, 4);
-  const lh = Math.round(size * 1.12);
+  const lh = Math.round(size * 1.14);
   const blockH = lines.length * lh;
-  const top = 150 + Math.max(0, (330 - blockH) / 2);
-  const titleSvg = lines.map((l, i) => `<text x="${PADX}" y="${top + size + i * lh}" font-family="PT Serif" font-weight="700" font-size="${size}" fill="${C.ink}">${esc(l)}</text>`).join('');
-  const tags = (job.tags || []).slice(0, 4);
+  const areaTop = 160;
+  const areaBottom = 486;
+  const top = areaTop + Math.max(0, (areaBottom - areaTop - blockH) / 2);
+  const titleSvg = lines.map((l, i) => `<text x="${PADX}" y="${top + size * 0.86 + i * lh}" font-family="PT Serif" font-weight="700" font-size="${size}" fill="${C.ink}">${esc(l)}</text>`).join('');
+  const maxTagRight = W - PADX - 220;
   let tx = PADX;
-  const tagSvg = tags.map(t => {
-    const label = '#' + t;
-    const w = Math.round(label.length * 13.5 + 32);
-    const s = `<rect x="${tx}" y="528" width="${w}" height="44" rx="22" fill="${C.soft}"/><text x="${tx + w / 2}" y="557" text-anchor="middle" font-family="PT Sans" font-size="24" fill="${C.accent}">${esc(label)}</text>`;
-    tx += w + 12; return s;
-  }).join('');
+  const tagSvg = [];
+  for (const rawTag of (job.tags || []).slice(0, 4)) {
+    const label = '#' + String(rawTag).trim().toLowerCase();
+    const w = Math.round(sans.getAdvanceWidth(label, 23) + 34);
+    if (tx + w > maxTagRight) break;
+    tagSvg.push(`<rect x="${tx}" y="518" width="${w}" height="44" rx="22" fill="${C.soft}"/><text x="${tx + w / 2}" y="548" text-anchor="middle" font-family="PT Sans" font-size="23" fill="${C.accent}">${esc(label)}</text>`);
+    tx += w + 12;
+  }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <rect width="${W}" height="${H}" fill="${C.bg}"/>
   <rect width="18" height="${H}" fill="${C.accent}"/>
-  <g transform="translate(${PADX}, 60) scale(0.25)">${SEAL_INNER}</g>
-  <text x="${PADX + 82}" y="102" font-family="PT Sans" font-weight="700" font-size="30" fill="${C.ink}">${esc(job.site)}</text>
-  <text x="${W - PADX}" y="102" text-anchor="end" font-family="PT Sans" font-size="26" fill="${C.muted}">${esc(job.date)} · ${job.minutes} мин чтения</text>
+  <svg x="${PADX}" y="54" width="60" height="60" viewBox="0 0 256 256">${SEAL_INNER}</svg>
+  <text x="${PADX + 78}" y="94" font-family="PT Sans" font-weight="700" font-size="30" fill="${C.ink}">${esc(job.site)}</text>
+  <text x="${W - PADX}" y="93" text-anchor="end" font-family="PT Sans" font-size="25" fill="${C.muted}">${esc(job.date)} · ${job.minutes} мин чтения</text>
+  <line x1="${PADX}" y1="138" x2="${W - PADX}" y2="138" stroke="${C.border}" stroke-width="2"/>
   ${titleSvg}
-  ${tagSvg}
+  <line x1="${PADX}" y1="496" x2="${W - PADX}" y2="496" stroke="${C.border}" stroke-width="1.5" opacity="0.65"/>
+  ${tagSvg.join('')}
+  <text x="${W - PADX}" y="548" text-anchor="end" font-family="PT Sans" font-weight="700" font-size="21" fill="${C.accent}" letter-spacing="1.4">REDBOAR.BLOG</text>
 </svg>`;
   const png = new Resvg(svg, { font: { fontFiles: [F.serif, F.sans, F.sansBold], loadSystemFonts: false, defaultFontFamily: 'PT Sans' } }).render().asPng();
   fs.writeFileSync(outPng, png);

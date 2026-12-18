@@ -13,13 +13,14 @@ on:
         default: "latest"
         type: string
       mode:
-        description: "Действие: publish (новый пост), update (редактировать существующий) или upsert"
+        description: "Действие: publish, update (текст), update-media (обложка + текст) или upsert"
         required: false
         default: "publish"
         type: choice
         options:
           - publish
           - update
+          - update-media
           - upsert
       dry_run:
         description: "Тестовый запуск (показать текст поста в логе без отправки)"

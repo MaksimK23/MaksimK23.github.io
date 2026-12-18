@@ -256,6 +256,23 @@ async function callTelegram(method, payload, attempt = 0) {
   return data.result;
 }
 
+async function callTelegramMultipart(method, formData, attempt = 0) {
+  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+    method: 'POST',
+    body: formData,
+  });
+  const data = await res.json().catch(() => ({ ok: false }));
+  if (res.status === 429 && attempt < 2) {
+    const waitSec = Number(data?.parameters?.retry_after || 5) + 1;
+    await new Promise((r) => setTimeout(r, waitSec * 1000));
+    return callTelegramMultipart(method, formData, attempt + 1);
+  }
+  if (!res.ok || !data.ok) {
+    throw new Error(`Telegram ${method} error: ${data.description || `HTTP ${res.status}`}`);
+  }
+  return data.result;
+}
+
 async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap }) {
   const raw = fs.readFileSync(filePath, 'utf8');
   const article = parseFrontMatter(raw);
@@ -281,7 +298,7 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
   const existingId = channelMap ? channelMap.get(slug) : undefined;
   const effectiveMode = mode === 'upsert' ? (existingId ? 'update' : 'publish') : mode;
 
-  if (effectiveMode === 'update' && !existingId) {
+  if ((effectiveMode === 'update' || effectiveMode === 'update-media') && !existingId) {
     console.log(`Пропуск ${slug}: пост не найден в ${CHANNEL_ID}.`);
     return;
   }
@@ -311,6 +328,42 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
     console.log('Image:', imageUrl);
     console.log('Caption:\n' + caption);
     console.log('Buttons:', JSON.stringify(replyMarkup));
+    return;
+  }
+
+  if (effectiveMode === 'update-media') {
+    const fetchUrl = `${imageUrl}${imageUrl.includes('?') ? '&' : '?'}v=${Date.now()}`;
+    const imgRes = await fetch(fetchUrl);
+    if (!imgRes.ok) {
+      throw new Error(`Не удалось загрузить обложку ${imageUrl}: HTTP ${imgRes.status}`);
+    }
+    const buf = await imgRes.arrayBuffer();
+    const contentType = imgRes.headers.get('content-type') || 'image/png';
+    const ext = contentType.includes('jpeg') ? 'jpg' : 'png';
+    const form = new FormData();
+    form.append('chat_id', CHANNEL_ID);
+    form.append('message_id', String(existingId));
+    form.append(
+      'media',
+      JSON.stringify({
+        type: 'photo',
+        media: 'attach://cover',
+        caption,
+        parse_mode: 'HTML',
+      }),
+    );
+    form.append('reply_markup', JSON.stringify(replyMarkup));
+    form.append('cover', new Blob([buf], { type: contentType }), `${baseName}.${ext}`);
+    try {
+      await callTelegramMultipart('editMessageMedia', form);
+      console.log(`Обновлена обложка поста #${existingId} в ${CHANNEL_ID}: ${article.title}`);
+    } catch (err) {
+      if (/message is not modified/i.test(err.message)) {
+        console.log(`Без изменений (#${existingId}): ${article.title}`);
+      } else {
+        throw err;
+      }
+    }
     return;
   }
 
@@ -451,7 +504,7 @@ async function handleWelcomePost(spec, { mode, dryRun }) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (!['publish', 'update', 'upsert'].includes(opts.mode)) {
+  if (!['publish', 'update', 'update-media', 'upsert'].includes(opts.mode)) {
     throw new Error(`Неизвестный режим --mode: ${opts.mode}`);
   }
 
