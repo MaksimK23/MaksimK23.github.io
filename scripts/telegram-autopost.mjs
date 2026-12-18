@@ -1,0 +1,273 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const SITE_URL = (process.env.SITE_URL || 'https://redboar.blog').replace(/\/+$/, '');
+const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+const CHANNEL_ID = (process.env.TELEGRAM_CHANNEL_ID || '@RedB0ar').trim();
+
+function parseArgs(argv) {
+  const opts = { dryRun: false, article: '', headSha: '' };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === '--dry-run') opts.dryRun = true;
+    else if (a === '--article') opts.article = argv[++i] || '';
+    else if (a === '--head') opts.headSha = argv[++i] || '';
+  }
+  return opts;
+}
+
+function escapeHtml(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function parseFrontMatter(raw) {
+  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!match) return null;
+  const fmText = match[1];
+  const body = match[2] || '';
+
+  const scalar = (key) => {
+    const m = fmText.match(new RegExp(`^${key}:\\s*(.*)$`, 'm'));
+    if (!m) return '';
+    let v = m[1].trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+      v = v.slice(1, -1);
+    }
+    return v.trim();
+  };
+
+  let tags = [];
+  const rawTags = scalar('tags');
+  if (rawTags.startsWith('[') && rawTags.endsWith(']')) {
+    tags = rawTags
+      .slice(1, -1)
+      .split(',')
+      .map((s) => s.trim().replace(/^['"]|['"]$/g, '').trim())
+      .filter(Boolean);
+  }
+
+  return {
+    title: scalar('title'),
+    description: scalar('description'),
+    date: scalar('date'),
+    slug: scalar('slug'),
+    draft: scalar('draft') === 'true',
+    image: scalar('image'),
+    audio: scalar('audio'),
+    tags,
+    body,
+  };
+}
+
+function detectFormat(body) {
+  if (/youtube(?:-nocookie)?\.com\/embed\//.test(body)) {
+    return { label: 'Разбор видео', icon: '🎬' };
+  }
+  if (/doc-reader/.test(body)) {
+    return { label: 'Анализ документа', icon: '📄' };
+  }
+  return { label: 'Новая статья', icon: '📕' };
+}
+
+function formatHashtags(tags) {
+  return tags
+    .slice(0, 6)
+    .map((t) =>
+      '#' +
+      t
+        .trim()
+        .replace(/[^\p{L}\p{N}_-]+/gu, '_')
+        .replace(/-+/g, '_')
+        .replace(/^_+|_+$/g, ''),
+    )
+    .filter((t) => t.length > 1)
+    .join(' ');
+}
+
+function findLatestArticlePath() {
+  const dir = path.resolve('content/articles');
+  const entries = fs.readdirSync(dir).filter((name) => name.endsWith('.md'));
+  let best = null;
+  for (const name of entries) {
+    const rel = path.join('content/articles', name);
+    const parsed = parseFrontMatter(fs.readFileSync(rel, 'utf8'));
+    if (!parsed || parsed.draft || !parsed.date) continue;
+    const ts = Date.parse(parsed.date);
+    if (Number.isNaN(ts)) continue;
+    if (!best || ts > best.ts) best = { rel, ts };
+  }
+  return best ? best.rel : '';
+}
+
+function findAddedArticlesInCommit(headSha) {
+  const sha = headSha || 'HEAD';
+  const out = execFileSync(
+    'git',
+    ['diff-tree', '--no-commit-id', '--name-only', '--diff-filter=A', '-r', sha],
+    { encoding: 'utf8' },
+  );
+  return out
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter((s) => /^content\/articles\/[^/]+\.md$/i.test(s) && fs.existsSync(s));
+}
+
+async function waitForUrl(url, maxWaitMs = 120000) {
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url, { method: 'HEAD' });
+      if (res.ok) return true;
+    } catch {
+      // ignore transient network errors while Pages CDN updates
+    }
+    await new Promise((r) => setTimeout(r, 10000));
+  }
+  return false;
+}
+
+function buildCaption(article, articleUrl) {
+  const fmt = detectFormat(article.body);
+  const titleHtml = `<a href="${escapeHtml(articleUrl)}"><b>${escapeHtml(article.title)}</b></a>`;
+  const header = `${fmt.icon} <b>${fmt.label}</b>\n\n${titleHtml}`;
+  const hashtags = formatHashtags(article.tags);
+  const audioLine = article.audio ? '\n🎧 <i>На сайте доступна аудиоверсия</i>' : '';
+  const footer = [audioLine, hashtags ? `\n${escapeHtml(hashtags)}` : ''].filter(Boolean).join('');
+
+  let desc = article.description || '';
+  const overhead = header.length + footer.length + 8;
+  const maxDescLen = Math.max(120, 950 - overhead);
+  if (desc.length > maxDescLen) {
+    desc = `${desc.slice(0, maxDescLen - 1).trimEnd()}…`;
+  }
+
+  return `${header}${desc ? `\n\n${escapeHtml(desc)}` : ''}${footer}`;
+}
+
+async function callTelegram(method, payload) {
+  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({ ok: false }));
+  if (!res.ok || !data.ok) {
+    throw new Error(`Telegram ${method} error: ${data.description || `HTTP ${res.status}`}`);
+  }
+  return data.result;
+}
+
+async function publishArticle(filePath, { dryRun, waitForLive }) {
+  const raw = fs.readFileSync(filePath, 'utf8');
+  const article = parseFrontMatter(raw);
+  if (!article || !article.title) {
+    console.log(`Пропуск ${filePath}: не найден корректный front matter.`);
+    return;
+  }
+  if (article.draft) {
+    console.log(`Пропуск ${filePath}: draft: true.`);
+    return;
+  }
+
+  const baseName = path.basename(filePath, '.md');
+  const slug = article.slug || baseName;
+  const articleUrl = `${SITE_URL}/${slug}/`;
+  const imagePath = article.image
+    ? article.image.replace(/^\/+/, '')
+    : `og/${baseName}.png`;
+  const imageUrl = /^https?:\/\//i.test(imagePath)
+    ? imagePath
+    : `${SITE_URL}/${imagePath}`;
+
+  if (waitForLive) {
+    console.log(`Ожидание доступности ${articleUrl} на GitHub Pages...`);
+    const ok = await waitForUrl(articleUrl);
+    if (!ok) {
+      throw new Error(`Страница ${articleUrl} не стала доступна за отведённое время.`);
+    }
+  }
+
+  const caption = buildCaption(article, articleUrl);
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        { text: 'Читать статью →', url: articleUrl },
+        { text: 'Предложить разбор', url: `${SITE_URL}/feedback/` },
+      ],
+    ],
+  };
+
+  if (dryRun) {
+    console.log('--- DRY RUN ---');
+    console.log('Channel:', CHANNEL_ID);
+    console.log('Image:', imageUrl);
+    console.log('Caption:\n' + caption);
+    console.log('Buttons:', JSON.stringify(replyMarkup));
+    return;
+  }
+
+  const imageReady = await waitForUrl(imageUrl, 30000);
+  if (imageReady) {
+    await callTelegram('sendPhoto', {
+      chat_id: CHANNEL_ID,
+      photo: imageUrl,
+      caption,
+      parse_mode: 'HTML',
+      reply_markup: replyMarkup,
+    });
+    console.log(`Опубликовано фото-постом в ${CHANNEL_ID}: ${article.title}`);
+  } else {
+    await callTelegram('sendMessage', {
+      chat_id: CHANNEL_ID,
+      text: caption,
+      parse_mode: 'HTML',
+      disable_web_page_preview: false,
+      reply_markup: replyMarkup,
+    });
+    console.log(`Опубликовано текстовым постом в ${CHANNEL_ID}: ${article.title}`);
+  }
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+
+  if (!opts.dryRun && !BOT_TOKEN) {
+    console.error('Отсутствует TELEGRAM_BOT_TOKEN.');
+    process.exit(2);
+  }
+
+  let targets = [];
+  if (opts.article === 'latest') {
+    const latest = findLatestArticlePath();
+    if (latest) targets = [latest];
+  } else if (opts.article) {
+    if (!fs.existsSync(opts.article)) {
+      throw new Error(`Файл не найден: ${opts.article}`);
+    }
+    targets = [opts.article];
+  } else {
+    targets = findAddedArticlesInCommit(opts.headSha);
+  }
+
+  if (!targets.length) {
+    console.log('Новых статей для публикации в Telegram не найдено.');
+    return;
+  }
+
+  for (const filePath of targets) {
+    await publishArticle(filePath, {
+      dryRun: opts.dryRun,
+      waitForLive: !opts.dryRun,
+    });
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -48,6 +48,12 @@
       <span><strong>Telegram-канал «{{ site.Title }}»</strong><span>Новые статьи и разборы — подписывайтесь</span></span>
     </a>
     {{ end }}
+    {{ with site.GetPage "/feedback" }}
+    <a class="feedback-card" href="{{ .RelPermalink }}?from={{ $.Permalink | urlquery }}">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span><strong>Связаться с редакцией</strong><span>Предложить видео для разбора, задать вопрос или сообщить об ошибке →</span></span>
+    </a>
+    {{ end }}
 
     {{ $related := site.RegularPages.Related . | first 3 }}
     {{ with $related }}

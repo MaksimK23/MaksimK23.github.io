@@ -1,0 +1,94 @@
+{{ define "main" }}
+{{- $endpoint := site.Params.feedback_endpoint | default "" -}}
+{{- $bot := site.Params.telegram_bot | default "" -}}
+{{- $channel := site.Params.telegram_channel | default "" -}}
+<section class="wrap hero hero-sm">
+  <p class="eyebrow">Редакция</p>
+  <h1>{{ .Title }}</h1>
+  <p class="lede">Присылайте видео и материалы на разбор, предлагайте темы или сообщайте о неточностях в статьях.</p>
+</section>
+
+<section class="wrap feedback-wrap" data-pagefind-ignore>
+  <form class="feedback-form" id="feedback-form" data-endpoint="{{ $endpoint }}" data-bot="{{ $bot }}" data-channel="{{ $channel }}" novalidate>
+    <fieldset class="feedback-fieldset">
+      <legend>Тип обращения</legend>
+      <div class="feedback-types" role="radiogroup" aria-label="Тип обращения">
+        <label class="feedback-type">
+          <input type="radio" name="type" value="Разбор видео" checked>
+          <span>Разбор видео</span>
+        </label>
+        <label class="feedback-type">
+          <input type="radio" name="type" value="Предложить тему">
+          <span>Предложить тему</span>
+        </label>
+        <label class="feedback-type">
+          <input type="radio" name="type" value="Ошибка в статье">
+          <span>Ошибка в статье</span>
+        </label>
+        <label class="feedback-type">
+          <input type="radio" name="type" value="Вопрос редакции">
+          <span>Вопрос редакции</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="feedback-field">
+      <label for="fb-link">Ссылка на видео, статью или источник <span class="feedback-opt">(необязательно)</span></label>
+      <input id="fb-link" name="link" type="url" maxlength="500" placeholder="https://youtube.com/... или ссылка на материал" autocomplete="off">
+    </div>
+
+    <div class="feedback-field">
+      <div class="feedback-label-row">
+        <label for="fb-message">Сообщение <span aria-hidden="true">*</span></label>
+        <span class="feedback-counter" id="fb-counter">0 / 2000</span>
+      </div>
+      <textarea id="fb-message" name="message" rows="6" minlength="10" maxlength="2000" required placeholder="Опишите, что именно стоит разобрать (какие тезисы вызывают вопросы, какие таймкоды важны) или в чём ошибка."></textarea>
+    </div>
+
+    <div class="feedback-field">
+      <label for="fb-contact">Как ответить вам <span class="feedback-opt">(Telegram @username или email, необязательно)</span></label>
+      <input id="fb-contact" name="contact" type="text" maxlength="200" placeholder="@username или name@example.com">
+    </div>
+
+    <div class="hp-field" aria-hidden="true">
+      <label for="fb-website">Сайт</label>
+      <input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off">
+    </div>
+
+    <input type="hidden" id="fb-page" name="page" value="">
+
+    <div class="feedback-actions">
+      <button class="btn btn-primary" type="submit" id="fb-submit">Отправить в редакцию</button>
+      {{ if $bot }}
+      <a class="btn" href="https://t.me/{{ $bot }}" target="_blank" rel="noopener">Написать боту в Telegram</a>
+      {{ else if $channel }}
+      <a class="btn" href="{{ $channel }}" target="_blank" rel="noopener">Канал @RedB0ar</a>
+      {{ end }}
+    </div>
+
+    <div class="feedback-status" id="fb-status" role="status" aria-live="polite" hidden></div>
+
+    <div class="feedback-fallback" id="fb-fallback" hidden>
+      <p><strong>Форма ещё не подключена к серверу-обработчику (Cloudflare Worker).</strong> Вы можете скопировать готовый текст заявки и отправить его напрямую через Telegram-бота редакции.</p>
+      <div class="feedback-actions">
+        <button class="btn" type="button" id="fb-copy">Скопировать текст обращения</button>
+        {{ if $bot }}
+        <a class="btn btn-primary" href="https://t.me/{{ $bot }}" target="_blank" rel="noopener">Открыть бота в Telegram →</a>
+        {{ else if $channel }}
+        <a class="btn btn-primary" href="{{ $channel }}" target="_blank" rel="noopener">Перейти в Telegram-канал →</a>
+        {{ end }}
+      </div>
+    </div>
+  </form>
+
+  <aside class="feedback-aside" aria-label="Как рассматриваются заявки">
+    <p class="section-label">Очередь разборов</p>
+    <p>Все обращения напрямую попадают в редакционный чат в Telegram через защищённый обработчик без сторонней аналитики и рекламы.</p>
+    <ul>
+      <li><strong>Разбор видео:</strong> указывайте ссылку и ключевые тезисы или таймкоды, на которые стоит обратить внимание.</li>
+      <li><strong>Теория и источники:</strong> присылайте спорные цитаты, книги или экономические отчёты для проверки.</li>
+      <li><strong>Ошибки и битые ссылки:</strong> если вы перешли со статьи, её адрес прикрепится автоматически.</li>
+    </ul>
+  </aside>
+</section>
+{{ end }}

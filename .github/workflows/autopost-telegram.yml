@@ -1,0 +1,75 @@
+# Автопостинг новых статей в Telegram-канал @RedB0ar после успешной публикации сайта.
+name: Автопостинг в Telegram
+
+on:
+  workflow_run:
+    workflows: ["Публикация сайта"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      article:
+        description: "Путь к статье (.md) или latest для самой новой"
+        required: true
+        default: "latest"
+        type: string
+      dry_run:
+        description: "Тестовый запуск (показать текст поста в логе без отправки)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  autopost:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.conclusion == 'success')
+    steps:
+      - name: Проверка секрета TELEGRAM_BOT_TOKEN
+        id: check_secret
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" != "true" ]; then
+              echo "::error::Задайте секрет TELEGRAM_BOT_TOKEN в Settings -> Secrets and variables -> Actions."
+              exit 1
+            fi
+            echo "::notice::Секрет TELEGRAM_BOT_TOKEN ещё не задан — автопостинг пропущен."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.check_secret.outputs.skip != 'true' || github.event_name == 'workflow_dispatch'
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v5
+        if: steps.check_secret.outputs.skip != 'true' || github.event_name == 'workflow_dispatch'
+        with:
+          node-version: 20
+
+      - name: Публикация в Telegram-канал
+        if: steps.check_secret.outputs.skip != 'true' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ vars.TELEGRAM_CHANNEL_ID || '@RedB0ar' }}
+          SITE_URL: https://redboar.blog
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.dry_run }}" = "true" ]; then
+              node scripts/telegram-autopost.mjs --article "${{ inputs.article }}" --dry-run
+            else
+              node scripts/telegram-autopost.mjs --article "${{ inputs.article }}"
+            fi
+          else
+            node scripts/telegram-autopost.mjs --head "${{ github.event.workflow_run.head_sha }}"
+          fi
