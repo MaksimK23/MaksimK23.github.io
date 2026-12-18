@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       article:
-        description: "Путь к статье (.md) или latest для самой новой"
+        description: "Путь к статье (.md), latest, oldest:10 или slice:10:20"
         required: true
         default: "latest"
         type: string

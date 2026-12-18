@@ -99,19 +99,45 @@ function formatHashtags(tags) {
     .join(' ');
 }
 
-function findLatestArticlePath() {
+function getSortedArticlesAsc() {
   const dir = path.resolve('content/articles');
-  const entries = fs.readdirSync(dir).filter((name) => name.endsWith('.md'));
-  let best = null;
-  for (const name of entries) {
-    const rel = path.join('content/articles', name);
-    const parsed = parseFrontMatter(fs.readFileSync(rel, 'utf8'));
-    if (!parsed || parsed.draft || !parsed.date) continue;
-    const ts = Date.parse(parsed.date);
-    if (Number.isNaN(ts)) continue;
-    if (!best || ts > best.ts) best = { rel, ts };
+  return fs
+    .readdirSync(dir)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => {
+      const rel = path.join('content/articles', name);
+      const parsed = parseFrontMatter(fs.readFileSync(rel, 'utf8'));
+      const ts = parsed && !parsed.draft && parsed.date ? Date.parse(parsed.date) : NaN;
+      return Number.isNaN(ts) ? null : { rel, ts };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.ts - b.ts);
+}
+
+function resolveArticleTargets(spec) {
+  if (spec === 'latest') {
+    const sorted = getSortedArticlesAsc();
+    return sorted.length ? [sorted[sorted.length - 1].rel] : [];
   }
-  return best ? best.rel : '';
+  const oldestMatch = spec.match(/^oldest(?::(\d+))?$/);
+  if (oldestMatch) {
+    const count = Math.max(1, parseInt(oldestMatch[1] || '1', 10));
+    return getSortedArticlesAsc().slice(0, count).map((x) => x.rel);
+  }
+  const sliceMatch = spec.match(/^slice:(\d+):(\d+)$/);
+  if (sliceMatch) {
+    const start = parseInt(sliceMatch[1], 10);
+    const end = parseInt(sliceMatch[2], 10);
+    return getSortedArticlesAsc().slice(start, end).map((x) => x.rel);
+  }
+  return spec
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((file) => {
+      if (!fs.existsSync(file)) throw new Error(`Файл не найден: ${file}`);
+      return file;
+    });
 }
 
 function findAddedArticlesInCommit(headSha) {
@@ -159,13 +185,18 @@ function buildCaption(article, articleUrl) {
   return `${header}${desc ? `\n\n${escapeHtml(desc)}` : ''}${footer}`;
 }
 
-async function callTelegram(method, payload) {
+async function callTelegram(method, payload, attempt = 0) {
   const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({ ok: false }));
+  if (res.status === 429 && attempt < 2) {
+    const waitSec = Number(data?.parameters?.retry_after || 5) + 1;
+    await new Promise((r) => setTimeout(r, waitSec * 1000));
+    return callTelegram(method, payload, attempt + 1);
+  }
   if (!res.ok || !data.ok) {
     throw new Error(`Telegram ${method} error: ${data.description || `HTTP ${res.status}`}`);
   }
@@ -252,29 +283,23 @@ async function main() {
     process.exit(2);
   }
 
-  let targets = [];
-  if (opts.article === 'latest') {
-    const latest = findLatestArticlePath();
-    if (latest) targets = [latest];
-  } else if (opts.article) {
-    if (!fs.existsSync(opts.article)) {
-      throw new Error(`Файл не найден: ${opts.article}`);
-    }
-    targets = [opts.article];
-  } else {
-    targets = findAddedArticlesInCommit(opts.headSha);
-  }
+  const targets = opts.article
+    ? resolveArticleTargets(opts.article)
+    : findAddedArticlesInCommit(opts.headSha);
 
   if (!targets.length) {
     console.log('Новых статей для публикации в Telegram не найдено.');
     return;
   }
 
-  for (const filePath of targets) {
-    await publishArticle(filePath, {
+  for (let i = 0; i < targets.length; i += 1) {
+    await publishArticle(targets[i], {
       dryRun: opts.dryRun,
       waitForLive: !opts.dryRun,
     });
+    if (!opts.dryRun && i < targets.length - 1) {
+      await new Promise((r) => setTimeout(r, 2000));
+    }
   }
 }
 
