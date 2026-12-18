@@ -18,12 +18,13 @@ function resolveFeedbackUrl() {
 }
 
 function parseArgs(argv) {
-  const opts = { dryRun: false, article: '', headSha: '' };
+  const opts = { dryRun: false, article: '', headSha: '', mode: 'publish' };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--article') opts.article = argv[++i] || '';
     else if (a === '--head') opts.headSha = argv[++i] || '';
+    else if (a === '--mode') opts.mode = argv[++i] || 'publish';
   }
   return opts;
 }
@@ -115,6 +116,9 @@ function getSortedArticlesAsc() {
 }
 
 function resolveArticleTargets(spec) {
+  if (spec === 'all') {
+    return getSortedArticlesAsc().map((x) => x.rel);
+  }
   if (spec === 'latest') {
     const sorted = getSortedArticlesAsc();
     return sorted.length ? [sorted[sorted.length - 1].rel] : [];
@@ -172,8 +176,10 @@ function buildCaption(article, articleUrl) {
   const titleHtml = `<a href="${escapeHtml(articleUrl)}"><b>${escapeHtml(article.title)}</b></a>`;
   const header = `${fmt.icon} <b>${fmt.label}</b>\n\n${titleHtml}`;
   const hashtags = formatHashtags(article.tags);
-  const audioLine = article.audio ? '\n🎧 <i>На сайте доступна аудиоверсия</i>' : '';
-  const footer = [audioLine, hashtags ? `\n${escapeHtml(hashtags)}` : ''].filter(Boolean).join('');
+  const footerLines = [];
+  if (article.audio) footerLines.push('🎧 <i>На сайте доступна аудиоверсия</i>');
+  if (hashtags) footerLines.push(escapeHtml(hashtags));
+  const footer = footerLines.length ? `\n\n${footerLines.join('\n')}` : '';
 
   let desc = article.description || '';
   const overhead = header.length + footer.length + 8;
@@ -183,6 +189,47 @@ function buildCaption(article, articleUrl) {
   }
 
   return `${header}${desc ? `\n\n${escapeHtml(desc)}` : ''}${footer}`;
+}
+
+async function fetchChannelMessageMap() {
+  const channelSlug = CHANNEL_ID.replace(/^@/, '');
+  if (!/^[A-Za-z0-9_]+$/.test(channelSlug)) {
+    throw new Error(`Редактирование по ленте поддерживается только для публичного @username канала (получено: ${CHANNEL_ID}).`);
+  }
+  const map = new Map();
+  let beforeId = null;
+  const escapedHost = SITE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const slugRe = new RegExp(`${escapedHost}/([a-z0-9-]+)/`);
+  const postSplit = `data-post="${channelSlug}/`;
+
+  for (let page = 0; page < 25; page += 1) {
+    const url = beforeId
+      ? `https://t.me/s/${channelSlug}?before=${beforeId}`
+      : `https://t.me/s/${channelSlug}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Не удалось загрузить ${url}: HTTP ${res.status}`);
+    const html = await res.text();
+    const blocks = html.split(postSplit).slice(1);
+    if (!blocks.length) break;
+
+    let minOnPage = Infinity;
+    for (const block of blocks) {
+      const idStr = block.split('"', 1)[0];
+      const msgId = parseInt(idStr, 10);
+      if (Number.isNaN(msgId)) continue;
+      if (msgId < minOnPage) minOnPage = msgId;
+      const m = block.match(slugRe);
+      if (m) {
+        const prev = map.get(m[1]) || 0;
+        if (msgId > prev) map.set(m[1], msgId);
+      }
+    }
+    if (!Number.isFinite(minOnPage) || !html.includes('data-before=') || (beforeId !== null && minOnPage >= beforeId)) {
+      break;
+    }
+    beforeId = minOnPage;
+  }
+  return map;
 }
 
 async function callTelegram(method, payload, attempt = 0) {
@@ -203,7 +250,7 @@ async function callTelegram(method, payload, attempt = 0) {
   return data.result;
 }
 
-async function publishArticle(filePath, { dryRun, waitForLive }) {
+async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap }) {
   const raw = fs.readFileSync(filePath, 'utf8');
   const article = parseFrontMatter(raw);
   if (!article || !article.title) {
@@ -225,7 +272,15 @@ async function publishArticle(filePath, { dryRun, waitForLive }) {
     ? imagePath
     : `${SITE_URL}/${imagePath}`;
 
-  if (waitForLive) {
+  const existingId = channelMap ? channelMap.get(slug) : undefined;
+  const effectiveMode = mode === 'upsert' ? (existingId ? 'update' : 'publish') : mode;
+
+  if (effectiveMode === 'update' && !existingId) {
+    console.log(`Пропуск ${slug}: пост не найден в ${CHANNEL_ID}.`);
+    return;
+  }
+
+  if (waitForLive && effectiveMode === 'publish') {
     console.log(`Ожидание доступности ${articleUrl} на GitHub Pages...`);
     const ok = await waitForUrl(articleUrl);
     if (!ok) {
@@ -245,11 +300,41 @@ async function publishArticle(filePath, { dryRun, waitForLive }) {
   };
 
   if (dryRun) {
-    console.log('--- DRY RUN ---');
+    console.log(`--- DRY RUN (${effectiveMode}${existingId ? ` #${existingId}` : ''}) ---`);
     console.log('Channel:', CHANNEL_ID);
     console.log('Image:', imageUrl);
     console.log('Caption:\n' + caption);
     console.log('Buttons:', JSON.stringify(replyMarkup));
+    return;
+  }
+
+  if (effectiveMode === 'update') {
+    try {
+      await callTelegram('editMessageCaption', {
+        chat_id: CHANNEL_ID,
+        message_id: existingId,
+        caption,
+        parse_mode: 'HTML',
+        reply_markup: replyMarkup,
+      });
+      console.log(`Обновлён пост #${existingId} в ${CHANNEL_ID}: ${article.title}`);
+    } catch (err) {
+      if (/message is not modified/i.test(err.message)) {
+        console.log(`Без изменений (#${existingId}): ${article.title}`);
+      } else if (/there is no caption/i.test(err.message)) {
+        await callTelegram('editMessageText', {
+          chat_id: CHANNEL_ID,
+          message_id: existingId,
+          text: caption,
+          parse_mode: 'HTML',
+          disable_web_page_preview: false,
+          reply_markup: replyMarkup,
+        });
+        console.log(`Обновлён текстовый пост #${existingId} в ${CHANNEL_ID}: ${article.title}`);
+      } else {
+        throw err;
+      }
+    }
     return;
   }
 
@@ -277,6 +362,9 @@ async function publishArticle(filePath, { dryRun, waitForLive }) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if (!['publish', 'update', 'upsert'].includes(opts.mode)) {
+    throw new Error(`Неизвестный режим --mode: ${opts.mode}`);
+  }
 
   if (!opts.dryRun && !BOT_TOKEN) {
     console.error('Отсутствует TELEGRAM_BOT_TOKEN.');
@@ -292,10 +380,14 @@ async function main() {
     return;
   }
 
+  const channelMap = opts.mode === 'publish' ? null : await fetchChannelMessageMap();
+
   for (let i = 0; i < targets.length; i += 1) {
-    await publishArticle(targets[i], {
+    await processArticle(targets[i], {
+      mode: opts.mode,
       dryRun: opts.dryRun,
       waitForLive: !opts.dryRun,
+      channelMap,
     });
     if (!opts.dryRun && i < targets.length - 1) {
       await new Promise((r) => setTimeout(r, 2000));

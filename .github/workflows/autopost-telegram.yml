@@ -8,10 +8,19 @@ on:
   workflow_dispatch:
     inputs:
       article:
-        description: "Путь к статье (.md), latest, oldest:10 или slice:10:20"
+        description: "Путь к статье (.md), all, latest, oldest:10 или slice:10:25"
         required: true
         default: "latest"
         type: string
+      mode:
+        description: "Действие: publish (новый пост), update (редактировать существующий) или upsert"
+        required: false
+        default: "publish"
+        type: choice
+        options:
+          - publish
+          - update
+          - upsert
       dry_run:
         description: "Тестовый запуск (показать текст поста в логе без отправки)"
         required: false
@@ -65,11 +74,11 @@ jobs:
           SITE_URL: https://redboar.blog
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ARGS=(--article "${{ inputs.article }}" --mode "${{ inputs.mode || 'publish' }}")
             if [ "${{ inputs.dry_run }}" = "true" ]; then
-              node scripts/telegram-autopost.mjs --article "${{ inputs.article }}" --dry-run
-            else
-              node scripts/telegram-autopost.mjs --article "${{ inputs.article }}"
+              ARGS+=(--dry-run)
             fi
+            node scripts/telegram-autopost.mjs "${ARGS[@]}"
           else
             node scripts/telegram-autopost.mjs --head "${{ github.event.workflow_run.head_sha }}"
           fi
