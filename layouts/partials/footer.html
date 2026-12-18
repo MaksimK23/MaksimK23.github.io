@@ -9,6 +9,7 @@
       {{ with site.GetPage "/archive" }}<a href="{{ .RelPermalink }}">Архив</a>{{ end }}
       {{ with site.GetPage "/tags" }}<a href="{{ .RelPermalink }}">Темы</a>{{ end }}
       {{ with site.GetPage "/search" }}<a href="{{ .RelPermalink }}">Поиск</a>{{ end }}
+      <a href="{{ "/" | relURL }}#about">О проекте</a>
       <a href="{{ "index.xml" | relURL }}">RSS</a>
       {{ with site.Params.telegram_channel }}<a href="{{ . }}" target="_blank" rel="noopener">Telegram</a>{{ end }}
     </nav>

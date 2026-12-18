@@ -1,10 +1,5 @@
 {{ define "main" }}
 {{ $pages := (where site.RegularPages "Section" "articles").ByDate.Reverse }}
-{{- $total := len $pages -}}
-{{- $t10 := mod $total 10 -}}{{- $t100 := mod $total 100 -}}
-{{- $matWord := "материалов" -}}
-{{- if and (eq $t10 1) (ne $t100 11) -}}{{- $matWord = "материал" -}}
-{{- else if and (ge $t10 2) (le $t10 4) (or (lt $t100 12) (gt $t100 14)) -}}{{- $matWord = "материала" -}}{{- end -}}
 <section class="wrap home-hero">
   <div class="home-hero-main">
     <div class="home-hero-seal" aria-hidden="true">
@@ -15,16 +10,14 @@
       <p class="home-tagline">{{ or .Params.tagline site.Params.description }}</p>
     </div>
   </div>
-  <div class="home-hero-actions">
-    <span class="home-issue-stat">Архив издания: <a href="{{ with site.GetPage "/archive" }}{{ .RelPermalink }}{{ end }}">{{ $total }} {{ $matWord }}</a></span>
-    <form class="home-search" action="{{ with site.GetPage "/search" }}{{ .RelPermalink }}{{ end }}" method="get" role="search">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" name="q" placeholder="Поиск по статьям" aria-label="Поиск по статьям">
-    </form>
+  <div class="home-hero-links">
     {{ with site.Params.telegram_channel }}
-    <a class="btn home-action-btn" href="{{ . }}" target="_blank" rel="noopener">Telegram-канал</a>
+    <a class="home-pill home-pill-accent" href="{{ . }}" target="_blank" rel="noopener">Telegram-канал</a>
     {{ end }}
-    <a class="home-about-link" href="#about">О проекте ↓</a>
+    <a class="home-pill" href="#about">
+      <span>О проекте</span>
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v9M4.5 9 8 12.5 11.5 9"/></svg>
+    </a>
   </div>
 </section>
 

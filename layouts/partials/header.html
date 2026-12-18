@@ -2,7 +2,7 @@
 {{- $isArticles := or .IsHome (eq .Section "articles") -}}
 {{- $isTags := in (slice "taxonomy" "term") .Kind -}}
 {{- $isArticlePage := and .IsPage (eq .Section "articles") -}}
-<header class="site-header{{ if $isArticlePage }} is-article-header{{ end }}">
+<header class="site-header{{ if .IsHome }} is-home-header{{ end }}{{ if $isArticlePage }} is-article-header{{ end }}">
   <div class="wrap header-inner">
     <a class="brand" href="{{ "/" | relURL }}" aria-label="{{ site.Title }} — на главную">
       {{ partial "logo.html" . }}<span class="brand-title">{{ site.Title }}</span>
