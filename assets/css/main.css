@@ -652,7 +652,7 @@ button.block-time, .block-time.is-link { border: 0; cursor: pointer; font: inher
 
 .about { padding: 0 0 4rem; }
 .about-inner { padding: 1.75rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent); max-width: none; }
-.about-text p { margin: 0; color: var(--text); line-height: 1.65; max-width: 46rem; text-wrap: pretty; }
+.about-text p { margin: 0; color: var(--text); line-height: 1.65; text-wrap: pretty; }
 .about-text p + p { margin-top: 1em; }
 .about-stats { margin: 1.25rem 0 0; font: 500 var(--text-xs) var(--font-ui); color: var(--faint); }
 @media (max-width: 639px) {
