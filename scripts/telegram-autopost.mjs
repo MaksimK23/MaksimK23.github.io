@@ -7,6 +7,16 @@ const SITE_URL = (process.env.SITE_URL || 'https://redboar.blog').replace(/\/+$/
 const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const CHANNEL_ID = (process.env.TELEGRAM_CHANNEL_ID || '@RedB0ar').trim();
 
+function resolveFeedbackUrl() {
+  let bot = (process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '');
+  if (!bot && fs.existsSync('hugo.toml')) {
+    const cfg = fs.readFileSync('hugo.toml', 'utf8');
+    const m = cfg.match(/^\s*telegram_bot\s*=\s*["']([^"']*)["']/m);
+    if (m) bot = m[1].trim().replace(/^@/, '');
+  }
+  return bot ? `https://t.me/${bot}` : `${SITE_URL}/feedback/`;
+}
+
 function parseArgs(argv) {
   const opts = { dryRun: false, article: '', headSha: '' };
   for (let i = 0; i < argv.length; i += 1) {
@@ -193,11 +203,12 @@ async function publishArticle(filePath, { dryRun, waitForLive }) {
   }
 
   const caption = buildCaption(article, articleUrl);
+  const feedbackUrl = resolveFeedbackUrl();
   const replyMarkup = {
     inline_keyboard: [
       [
         { text: 'Читать статью →', url: articleUrl },
-        { text: 'Предложить разбор', url: `${SITE_URL}/feedback/` },
+        { text: 'Предложить разбор', url: feedbackUrl },
       ],
     ],
   };
