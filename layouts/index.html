@@ -32,31 +32,32 @@
 {{ $first := index . 0 }}
 {{ $t := partial "thumb.html" $first }}
 <section class="wrap featured {{ if $t.hasMedia }}has-media{{ else }}is-text-featured{{ end }}" aria-label="Новая статья">
-  {{ if $t.hasMedia }}
-  <a class="featured-media{{ if $t.video }} is-video{{ end }}" href="{{ $first.RelPermalink }}" tabindex="-1" aria-hidden="true">
-    <img src="{{ $t.src }}" alt="" width="960" height="540" fetchpriority="high" decoding="async">
-    <span class="featured-badge">Новое</span>
-  </a>
-  {{ end }}
-  <div class="featured-body">
-    <div class="ft-top">
-      <div class="featured-inline-badges">
-        <span class="featured-badge-inline">Новое</span>
-        <span class="fmt-pill">{{ partial "format.html" $first }}</span>
-      </div>
-      {{ partial "meta.html" $first }}
+  <div class="ft-top">
+    <div class="featured-inline-badges">
+      <span class="featured-badge-inline">Новое</span>
+      <span class="fmt-pill">{{ partial "format.html" $first }}</span>
     </div>
-    <h2 class="featured-title"><a href="{{ $first.RelPermalink }}">{{ $first.Title }}</a></h2>
-    {{- $fdesc := $first.Description | plainify | htmlUnescape -}}
-    {{- if not $fdesc -}}{{- $fdesc = $first.Summary | plainify | htmlUnescape | truncate 240 -}}{{- end -}}
-    <p class="featured-desc">{{ $fdesc }}</p>
-    {{ with $t.source }}<p class="card-source"><span>Разбор видео</span>{{ . }}</p>{{ end }}
-    <div class="ft-foot">
-      <ul class="tags ft-tags">
-        {{ range first 5 ($first.GetTerms "tags") }}<li><a href="{{ .RelPermalink }}">#{{ .LinkTitle }}</a></li>{{ end }}
-      </ul>
-      <a class="btn btn-primary featured-cta" href="{{ $first.RelPermalink }}">Читать статью →</a>
+    {{ partial "meta.html" $first }}
+  </div>
+  <div class="featured-main">
+    <div class="featured-body">
+      <h2 class="featured-title"><a href="{{ $first.RelPermalink }}">{{ $first.Title }}</a></h2>
+      {{- $fdesc := $first.Description | plainify | htmlUnescape -}}
+      {{- if not $fdesc -}}{{- $fdesc = $first.Summary | plainify | htmlUnescape | truncate 240 -}}{{- end -}}
+      <p class="featured-desc">{{ $fdesc }}</p>
+      {{ with $t.source }}<p class="card-source">Видео: {{ . }}</p>{{ end }}
     </div>
+    {{ if $t.hasMedia }}
+    <a class="featured-media{{ if $t.video }} is-video{{ end }}" href="{{ $first.RelPermalink }}" tabindex="-1" aria-hidden="true">
+      <img src="{{ $t.src }}" alt="{{ $first.Params.image_alt | default "" }}" width="960" height="540" fetchpriority="high" decoding="async">
+    </a>
+    {{ end }}
+  </div>
+  <div class="ft-foot">
+    <ul class="tags ft-tags">
+      {{ range first 5 ($first.GetTerms "tags") }}<li><a href="{{ .RelPermalink }}">#{{ .LinkTitle }}</a></li>{{ end }}
+    </ul>
+    <a class="btn btn-primary featured-cta" href="{{ $first.RelPermalink }}">Читать статью →</a>
   </div>
 </section>
 
