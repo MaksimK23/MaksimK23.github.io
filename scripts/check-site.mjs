@@ -19,7 +19,9 @@ function cleanUrl(raw) {
   if (!raw || /^(?:https?:|mailto:|tel:|javascript:|data:|blob:)/i.test(raw)) return null;
   const noHash = raw.split('#')[0].split('?')[0];
   if (!noHash) return null;
-  return decodeURIComponent(noHash);
+  const decoded = decodeURIComponent(noHash);
+  const stripped = decoded.replace(/^\/pr-preview\/pr-\d+(?=\/|$)/, '');
+  return stripped || '/';
 }
 
 function targetFile(urlPath) {

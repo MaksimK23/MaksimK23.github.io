@@ -60,11 +60,16 @@ function wrap(text, size, maxLines) {
   return lines;
 }
 
+const SEAL_INNER = fs.readFileSync(new URL('../static/favicon.svg', import.meta.url), 'utf8')
+  .replace(/^<svg[^>]*>/i, '')
+  .replace(/<\/svg>\s*$/i, '')
+  .trim();
+
 fs.mkdirSync(CACHE_DIR, { recursive: true });
 let n = 0, cached = 0;
 for (const file of fs.readdirSync(DIR).filter(f => f.endsWith('.json'))) {
   const raw = fs.readFileSync(path.join(DIR, file), 'utf8');
-  const hash = crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16);
+  const hash = crypto.createHash('sha1').update('og-seal-v2:').update(raw).digest('hex').slice(0, 16);
   const cacheFile = path.join(CACHE_DIR, `${hash}.png`);
   const outPng = path.join(DIR, file.replace(/\.json$/, '.png'));
   if (fs.existsSync(cacheFile)) {
@@ -96,9 +101,8 @@ for (const file of fs.readdirSync(DIR).filter(f => f.endsWith('.json'))) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <rect width="${W}" height="${H}" fill="${C.bg}"/>
   <rect width="18" height="${H}" fill="${C.accent}"/>
-  <rect x="${PADX}" y="64" width="56" height="56" rx="13" fill="${C.accent}"/>
-  <path d="M${PADX + 19} ${64 + 14}v28M${PADX + 39} ${64 + 14} ${PADX + 21} ${64 + 28} ${PADX + 39} ${64 + 42}" stroke="#fffdf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <text x="${PADX + 76}" y="102" font-family="PT Sans" font-weight="700" font-size="30" fill="${C.ink}">${esc(job.site)}</text>
+  <g transform="translate(${PADX}, 60) scale(0.25)">${SEAL_INNER}</g>
+  <text x="${PADX + 82}" y="102" font-family="PT Sans" font-weight="700" font-size="30" fill="${C.ink}">${esc(job.site)}</text>
   <text x="${W - PADX}" y="102" text-anchor="end" font-family="PT Sans" font-size="26" fill="${C.muted}">${esc(job.date)} · ${job.minutes} мин чтения</text>
   ${titleSvg}
   ${tagSvg}

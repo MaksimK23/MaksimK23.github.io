@@ -1,16 +1,22 @@
 {{- $t := partial "thumb.html" . -}}
 {{- $fmt := partial "format.html" . -}}
 {{- $tags := slice -}}{{- range .GetTerms "tags" -}}{{- $tags = $tags | append .LinkTitle -}}{{- end -}}
-<article class="card" data-tags="{{ delimit $tags "|" }}" data-format="{{ $fmt }}">
+<article class="card {{ if $t.hasMedia }}has-media{{ else }}is-text-card{{ end }}" data-tags="{{ delimit $tags "|" }}" data-format="{{ $fmt }}">
   <div class="card-body">
-    {{ partial "meta.html" . }}
+    <div class="card-meta-row">
+      <span class="card-fmt-inline">{{ $fmt }}</span>
+      {{ partial "meta.html" . }}
+    </div>
     <h2 class="card-title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
     {{- $desc := .Description | plainify | htmlUnescape -}}
     {{- if not $desc -}}{{- $desc = .Summary | plainify | htmlUnescape | truncate 180 -}}{{- end -}}
     <p class="card-desc">{{ $desc }}</p>
-    {{ with $t.source }}<p class="card-source"><span>Разбор видео</span>{{ . }}</p>{{ end }}
+    {{ with $t.source }}<p class="card-source">Видео: {{ . }}</p>{{ end }}
+    {{ if .GetTerms "tags" }}<div class="card-tags-inline">{{ partial "tags.html" . }}</div>{{ end }}
   </div>
+  {{ if $t.hasMedia }}
   <a class="card-thumb{{ if $t.video }} is-video{{ end }}" href="{{ .RelPermalink }}" tabindex="-1" aria-hidden="true">
     <img src="{{ $t.src }}" alt="{{ .Params.image_alt | default (printf "Обложка статьи: %s" .Title) }}" loading="lazy" decoding="async" width="480" height="270">
   </a>
+  {{ end }}
 </article>

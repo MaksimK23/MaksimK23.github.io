@@ -31,7 +31,7 @@
     <h1>{{ .Title }}</h1>
     {{ with .Description }}<p class="article-lede">{{ . }}</p>{{ end }}
     {{ partial "tags.html" . }}
-    <div data-pagefind-ignore>{{ partial "share.html" . }}</div>
+    <div data-pagefind-ignore>{{ partial "share.html" (dict "page" . "compact" true) }}</div>
     {{ partial "audio-player.html" . }}
   </header>
 
@@ -72,7 +72,7 @@
     </section>
     {{ end }}{{ end }}
 
-    {{ if not $related }}
+    {{ if or .NextInSection .PrevInSection }}
     <nav class="pager" aria-label="Другие статьи">
       {{ with .NextInSection }}<a class="pager-link" href="{{ .RelPermalink }}"><span>← Новее</span>{{ .Title }}</a>{{ else }}<span></span>{{ end }}
       {{ with .PrevInSection }}<a class="pager-link next" href="{{ .RelPermalink }}"><span>Старее →</span>{{ .Title }}</a>{{ end }}
