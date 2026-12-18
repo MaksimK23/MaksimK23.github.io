@@ -1,0 +1,6 @@
+name = "redboar-feedback"
+main = "feedback-worker.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://redboar.blog"

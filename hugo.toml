@@ -17,7 +17,11 @@ summaryLength = 40
   # Хеш Instant View для Telegram (если настроен на instantview.telegram.org)
   telegram_iv_rhash = ""
   # Ссылка на ваш Telegram-канал, например "https://t.me/krasny_kaban". Пусто — кнопка скрыта
-  telegram_channel = ""
+  telegram_channel = "https://t.me/RedB0ar"
+  # Адрес Cloudflare Worker для приёма обращений с формы /feedback/ (инструкция в docs/TELEGRAM_SETUP.md)
+  feedback_endpoint = ""
+  # Username Telegram-бота редакции без @ (опционально, для прямой ссылки рядом с формой)
+  telegram_bot = ""
   # Гибридный аудиоплеер на всех статьях: MP3 (если задано поле audio) или браузерный TTS
   audio_tts_all = true
 

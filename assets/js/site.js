@@ -155,6 +155,131 @@ export function initSite() {
     });
     if (img.complete && img.naturalWidth <= 120) stepFallback();
   });
+
+  // Форма «Связь с редакцией» (/feedback/)
+  var fbForm = document.getElementById('feedback-form');
+  if (fbForm) {
+    var fbMsg = document.getElementById('fb-message');
+    var fbCounter = document.getElementById('fb-counter');
+    var fbLink = document.getElementById('fb-link');
+    var fbContact = document.getElementById('fb-contact');
+    var fbPage = document.getElementById('fb-page');
+    var fbWebsite = document.getElementById('fb-website');
+    var fbSubmit = document.getElementById('fb-submit');
+    var fbStatus = document.getElementById('fb-status');
+    var fbFallback = document.getElementById('fb-fallback');
+    var fbCopy = document.getElementById('fb-copy');
+
+    var sp = new URLSearchParams(location.search);
+    var fromUrl = sp.get('from') || '';
+    if (fbPage && fromUrl) fbPage.value = fromUrl;
+    var presetType = sp.get('type') || '';
+    if (presetType) {
+      var radio = fbForm.querySelector('input[name="type"][value="' + presetType.replace(/"/g, '') + '"]');
+      if (radio) radio.checked = true;
+    }
+
+    function syncCounter() {
+      if (fbMsg && fbCounter) fbCounter.textContent = fbMsg.value.length + ' / ' + (fbMsg.maxLength || 2000);
+    }
+    syncCounter();
+    if (fbMsg) fbMsg.addEventListener('input', syncCounter);
+
+    function currentType() {
+      var checked = fbForm.querySelector('input[name="type"]:checked');
+      return checked ? checked.value : 'Обращение';
+    }
+
+    function setStatus(text, cls) {
+      if (!fbStatus) return;
+      fbStatus.textContent = text;
+      fbStatus.className = 'feedback-status' + (cls ? ' ' + cls : '');
+      fbStatus.hidden = !text;
+    }
+
+    function buildPlainMessage() {
+      var lines = ['Тема: ' + currentType()];
+      if (fbLink && fbLink.value.trim()) lines.push('Ссылка: ' + fbLink.value.trim());
+      if (fbPage && fbPage.value.trim()) lines.push('Со страницы: ' + fbPage.value.trim());
+      lines.push('');
+      lines.push(fbMsg ? fbMsg.value.trim() : '');
+      if (fbContact && fbContact.value.trim()) {
+        lines.push('');
+        lines.push('Контакт: ' + fbContact.value.trim());
+      }
+      return lines.join('\n');
+    }
+
+    if (fbCopy) {
+      fbCopy.addEventListener('click', function () {
+        copy(buildPlainMessage()).then(function () {
+          notify('Текст обращения скопирован');
+        });
+      });
+    }
+
+    fbForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      setStatus('', '');
+      if (fbFallback) fbFallback.hidden = true;
+
+      var message = fbMsg ? fbMsg.value.trim() : '';
+      if (message.length < 10) {
+        setStatus('Напишите чуть подробнее — хотя бы 10 символов.', 'is-err');
+        if (fbMsg) fbMsg.focus();
+        return;
+      }
+
+      var endpoint = (fbForm.dataset.endpoint || '').trim();
+      if (!endpoint) {
+        if (fbFallback) fbFallback.hidden = false;
+        setStatus('Сервер приёма заявок ещё не подключён — можно скопировать текст ниже.', 'is-err');
+        return;
+      }
+
+      var payload = {
+        type: currentType(),
+        link: fbLink ? fbLink.value.trim() : '',
+        message: message,
+        contact: fbContact ? fbContact.value.trim() : '',
+        page: fbPage && fbPage.value ? fbPage.value : document.referrer || '',
+        website: fbWebsite ? fbWebsite.value : ''
+      };
+
+      if (fbSubmit) {
+        fbSubmit.disabled = true;
+        fbSubmit.textContent = 'Отправка…';
+      }
+
+      fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Ошибка отправки');
+            return data;
+          });
+        })
+        .then(function () {
+          setStatus('Сообщение доставлено в редакцию. Спасибо!', 'is-ok');
+          if (fbMsg) fbMsg.value = '';
+          if (fbLink) fbLink.value = '';
+          syncCounter();
+        })
+        .catch(function () {
+          setStatus('Не удалось отправить заявку автоматически. Скопируйте текст ниже и отправьте его в Telegram.', 'is-err');
+          if (fbFallback) fbFallback.hidden = false;
+        })
+        .finally(function () {
+          if (fbSubmit) {
+            fbSubmit.disabled = false;
+            fbSubmit.textContent = 'Отправить в редакцию';
+          }
+        });
+    });
+  }
 }
 
   var root = document.documentElement;
