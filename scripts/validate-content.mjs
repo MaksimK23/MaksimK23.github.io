@@ -6,6 +6,7 @@ const ROOT = path.resolve(process.argv[2] || 'content/articles');
 const errors = [];
 const seenSlugs = new Map();
 const seenTitles = new Map();
+const seenTagsByLower = new Map();
 
 function walk(dir) {
   const out = [];
@@ -80,6 +81,14 @@ for (const file of files) {
     errors.push(`${rel}: tags должен быть YAML-массивом в формате ["tag1", "tag2"]`);
   } else if (!tags.length) {
     errors.push(`${rel}: tags не должен быть пустым`);
+  } else {
+    for (const tag of tags) {
+      const lower = tag.toLowerCase();
+      if (!seenTagsByLower.has(lower)) seenTagsByLower.set(lower, new Map());
+      const variants = seenTagsByLower.get(lower);
+      if (!variants.has(tag)) variants.set(tag, []);
+      variants.get(tag).push(rel);
+    }
   }
 
   const draft = scalar(front, 'draft');
@@ -174,6 +183,15 @@ for (const file of files) {
         errors.push(`${rel}:${lineNo}: неверный формат заголовка блока ("${line}"). Ожидается "## Блок N: Название" или "## Блок N [координаты]: Название"`);
       }
     }
+  }
+}
+
+for (const [lower, variants] of seenTagsByLower) {
+  if (variants.size > 1) {
+    const details = [...variants.entries()]
+      .map(([name, list]) => `"${name}" (${list.length})`)
+      .join(', ');
+    console.warn(`Предупреждение: тег "${lower}" встречается в разном регистре: ${details}`);
   }
 }
 

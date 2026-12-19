@@ -764,6 +764,81 @@ export function initArticle(prose, article) {
   var leftEls = document.querySelectorAll('[data-time-left]');
   var data = {}; try { data = JSON.parse(document.getElementById('article-data').textContent); } catch (e) { }
   var total = data.minutes || 0;
+  function fmtDur(m) {
+    if (m < 60) return m + ' мин';
+    var h = Math.floor(m / 60), r = m % 60;
+    return r === 0 ? h + ' ч' : h + ' ч ' + r + ' мин';
+  }
+
+  /* ═════════ Сохранение позиции чтения (localStorage) ═════════ */
+  var posKey = 'readpos:' + location.pathname;
+  var lastPct = 0;
+  var saveTimer = null;
+  var savedPos = null;
+  var resumeBar = null;
+  var resumeDismissed = false;
+  function isLongPage() { return document.documentElement.scrollHeight > innerHeight * 1.8; }
+  function dismissResume() {
+    resumeDismissed = true;
+    if (resumeBar) { resumeBar.remove(); resumeBar = null; }
+  }
+  function persistPos() {
+    saveTimer = null;
+    if (!isLongPage()) return;
+    if (resumeBar && !resumeDismissed && lastPct < 96) return;
+    if (lastPct >= 96) {
+      try { localStorage.removeItem(posKey); } catch (e) {}
+      return;
+    }
+    if (scrollY > 400 && lastPct >= 5) {
+      try {
+        localStorage.setItem(posKey, JSON.stringify({ y: Math.round(scrollY), pct: lastPct, t: Date.now() }));
+      } catch (e) {}
+    }
+  }
+  function scheduleSavePos() {
+    if (saveTimer) return;
+    saveTimer = setTimeout(persistPos, 400);
+  }
+  if (!location.hash && isLongPage()) {
+    try { savedPos = JSON.parse(localStorage.getItem(posKey) || 'null'); } catch (e) { savedPos = null; }
+    if (savedPos && typeof savedPos.y === 'number' && typeof savedPos.pct === 'number' &&
+        savedPos.y > 400 && savedPos.pct >= 5 && savedPos.pct < 96 &&
+        savedPos.y < document.documentElement.scrollHeight - 160 &&
+        (!savedPos.t || Date.now() - savedPos.t < 180 * 86400 * 1000)) {
+      resumeBar = document.createElement('div');
+      resumeBar.className = 'resume-bar';
+      resumeBar.setAttribute('role', 'region');
+      resumeBar.setAttribute('aria-label', 'Продолжить чтение');
+      var goBtn = document.createElement('button');
+      goBtn.type = 'button';
+      goBtn.className = 'resume-go';
+      goBtn.textContent = 'Продолжить чтение (' + savedPos.pct + '%)';
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'resume-close';
+      closeBtn.setAttribute('aria-label', 'Скрыть');
+      closeBtn.textContent = '✕';
+      goBtn.addEventListener('click', function () {
+        var targetY = savedPos.y;
+        dismissResume();
+        var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: targetY, behavior: rm ? 'auto' : 'smooth' });
+      });
+      closeBtn.addEventListener('click', function () {
+        dismissResume();
+        try { localStorage.removeItem(posKey); } catch (e) {}
+      });
+      resumeBar.appendChild(goBtn);
+      resumeBar.appendChild(closeBtn);
+      document.body.appendChild(resumeBar);
+    }
+  }
+  addEventListener('pagehide', persistPos);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') persistPos();
+  });
+
   var ticking = false;
   function onScroll() {
     ticking = false;
@@ -776,10 +851,20 @@ export function initArticle(prose, article) {
     var p = Math.min(1, Math.max(0, (-startTop + innerHeight * 0.2) / span));
     if (bar) bar.style.transform = 'scaleX(' + p + ')';
     var left = Math.ceil(total * (1 - p));
-    var txt = p >= 0.99 ? 'дочитано' : (p < 0.01 ? total + ' мин' : 'осталось ' + left + ' мин');
-    var short = p >= 0.99 ? '✓' : left + ' мин';
+    var txt = p >= 0.99 ? 'дочитано' : (p < 0.01 ? fmtDur(total) : 'осталось ' + fmtDur(left));
+    var short = p >= 0.99 ? '✓' : fmtDur(left);
     leftEls.forEach(function (el) { el.textContent = el.classList.contains('toc-fab-left') ? short : txt; });
     if (fab) fab.classList.toggle('is-hidden', r.bottom < innerHeight * 0.2);
+    lastPct = Math.round(p * 100);
+    if (lastPct >= 96) {
+      dismissResume();
+      try { localStorage.removeItem(posKey); } catch (e) {}
+    } else {
+      if (resumeBar && !resumeDismissed && savedPos && scrollY >= Math.max(400, savedPos.y - 160)) {
+        dismissResume();
+      }
+      if (!resumeBar || resumeDismissed) scheduleSavePos();
+    }
     // активный раздел
     var active = null;
     for (var i = 0; i < heads.length; i++) { if (heads[i].getBoundingClientRect().top < 120) active = heads[i]; else break; }

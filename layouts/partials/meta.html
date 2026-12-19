@@ -1,5 +1,5 @@
 <div class="meta" data-pagefind-ignore>
   <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format ":date_long" }}</time>
   <span aria-hidden="true">·</span>
-  <span>{{ partial "reading-time.html" . }} мин чтения</span>
+  <span>{{ partial "format-duration.html" (partial "reading-time.html" .) }} чтения</span>
 </div>

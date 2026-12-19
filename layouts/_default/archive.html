@@ -1,7 +1,8 @@
 {{ define "main" }}
 {{ $pages := (where site.RegularPages "Section" "articles").ByDate.Reverse }}
-{{- $months := dict "01" "Январь" "02" "Февраль" "03" "Март" "04" "Апрель" "05" "Май" "06" "Июнь" "07" "Июль" "08"
-"Август" "09" "Сентябрь" "10" "Октябрь" "11" "Ноябрь" "12" "Декабрь" -}}
+{{- $months := dict "01" "Январь" "02" "Февраль" "03" "Март" "04" "Апрель" "05" "Май" "06" "Июнь" "07" "Июль" "08" "Август" "09" "Сентябрь" "10" "Октябрь" "11" "Ноябрь" "12" "Декабрь" -}}
+{{- $shortMonths := dict "01" "янв" "02" "фев" "03" "мар" "04" "апр" "05" "мая" "06" "июн" "07" "июл" "08" "авг" "09" "сен" "10" "окт" "11" "ноя" "12" "дек" -}}
+{{- $fmts := slice "Статья и теория" "Разбор видео" "Анализ документа" -}}
 <section class="wrap hero hero-sm">
   <p class="eyebrow">Хронология</p>
   <h1>Архив статей</h1>
@@ -9,22 +10,39 @@
 </section>
 
 <section class="wrap archive-wrap">
+  <div class="archive-controls" data-archive-controls>
+    <div class="archive-search-row">
+      <label class="sr-only" for="archive-filter-input">Фильтр по названию</label>
+      <input id="archive-filter-input" class="archive-search" type="search" placeholder="Фильтр по названию…" autocomplete="off" data-archive-search>
+      <span class="archive-count" data-archive-count>{{ len $pages }} из {{ len $pages }}</span>
+    </div>
+    <div class="chips" role="group" aria-label="Фильтр архива по формату" data-archive-chips>
+      <button class="chip is-active" type="button" data-archive-fmt="" aria-pressed="true">Все <span>{{ len $pages }}</span></button>
+      {{- range $fmts -}}
+        {{- $f := . -}}{{- $fn := 0 -}}
+        {{- range $pages -}}{{- if eq (partial "format.html" .) $f -}}{{- $fn = add $fn 1 -}}{{- end -}}{{- end -}}
+        {{- if gt $fn 0 -}}
+        <button class="chip" type="button" data-archive-fmt="{{ $f }}" aria-pressed="false">{{ cond (eq $f "Разбор видео") "Видео" (cond (eq $f "Анализ документа") "Документ" "Статьи") }} <span>{{ $fn }}</span></button>
+        {{- end -}}
+      {{- end -}}
+    </div>
+  </div>
+
   {{ range $pages.GroupByDate "2006" }}
-  <div class="archive-year">
-    <h2 class="archive-year-title">{{ .Key }} <span>{{ len .Pages }}</span></h2>
+  <div class="archive-year" data-archive-year>
+    <h2 class="archive-year-title">{{ .Key }} <span data-archive-year-count>{{ len .Pages }}</span></h2>
     {{ range .Pages.GroupByDate "2006-01" }}
-    <div class="archive-month">
+    <div class="archive-month" data-archive-month>
       <h3 class="archive-month-title">{{ index $months ((index .Pages 0).Date.Format "01") }}</h3>
       <ol class="archive-list">
         {{ range .Pages }}
         {{- $fmt := partial "format.html" . -}}
-        <li class="archive-item">
-          <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date | time.Format "02 Jan" }}</time>
+        <li class="archive-item" data-format="{{ $fmt }}" data-title="{{ lower .Title }}">
+          <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2" }} {{ index $shortMonths (.Date.Format "01") }}</time>
           <a href="{{ .RelPermalink }}">{{ .Title }}</a>
           <span class="archive-meta">
-            <span class="archive-fmt">{{ cond (eq $fmt "Разбор видео") "Видео" (cond (eq $fmt "Анализ документа")
-              "Документ" "Статья") }}</span>
-            <span>{{ partial "reading-time.html" . }} мин</span>
+            <span class="archive-fmt">{{ cond (eq $fmt "Разбор видео") "Видео" (cond (eq $fmt "Анализ документа") "Документ" "Статья") }}</span>
+            <span>{{ partial "format-duration.html" (partial "reading-time.html" .) }}</span>
           </span>
         </li>
         {{ end }}
@@ -33,5 +51,6 @@
     {{ end }}
   </div>
   {{ end }}
+  <p class="empty" data-archive-empty hidden>По этому фильтру ничего не найдено.</p>
 </section>
 {{ end }}

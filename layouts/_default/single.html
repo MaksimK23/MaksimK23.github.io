@@ -8,7 +8,7 @@
 {{- $fmt := partial "format.html" . -}}
 {{- if and .IsPage .File (eq .Section "articles") -}}
   {{- $pdfSlug := .Slug | default .File.ContentBaseName -}}
-  {{- $pdfTags := slice -}}{{- range .GetTerms "tags" -}}{{- $pdfTags = $pdfTags | append .LinkTitle -}}{{- end -}}
+  {{- $pdfTags := slice -}}{{- range .GetTerms "tags" -}}{{- $pdfTags = $pdfTags | append (partial "norm-tag.html" .LinkTitle) -}}{{- end -}}
   {{- $pdfJob := dict "slug" $pdfSlug "title" .Title "description" .Description "date" (.Date | time.Format ":date_long") "minutes" (partial "reading-time.html" .) "words" .WordCount "tags" $pdfTags "url" .Permalink "site" site.Title "html" .Content -}}
   {{- $pdfRes := resources.FromString (printf "pdf/%s.json" $pdfSlug) ($pdfJob | jsonify) -}}{{- $pdfRes.Publish -}}
 {{- end -}}
@@ -19,9 +19,9 @@
 <article class="article" data-pagefind-body>
   <span data-pagefind-filter="Формат" hidden>{{ $fmt }}</span>
   <span data-pagefind-filter="Год" hidden>{{ .Date.Format "2006" }}</span>
-  {{ range .GetTerms "tags" }}<span data-pagefind-filter="Тема" hidden>{{ .LinkTitle }}</span>{{ end }}
+  {{ range .GetTerms "tags" }}<span data-pagefind-filter="Тема" hidden>{{ partial "norm-tag.html" .LinkTitle }}</span>{{ end }}
   <span data-pagefind-meta="Дата" hidden>{{ .Date | time.Format ":date_long" }}</span>
-  <span data-pagefind-meta="Чтение" hidden>{{ partial "reading-time.html" . }} мин</span>
+  <span data-pagefind-meta="Чтение" hidden>{{ partial "format-duration.html" (partial "reading-time.html" .) }}</span>
   <header class="article-head">
     <div class="print-only-meta" aria-hidden="true">
       <strong>{{ site.Title }}</strong>
@@ -62,7 +62,7 @@
       <div class="related-grid">
         {{ range . }}
         <a class="related-card" href="{{ .RelPermalink }}">
-          <span class="meta">{{ .Date | time.Format ":date_long" }} · {{ partial "reading-time.html" . }} мин</span>
+          <span class="meta">{{ .Date | time.Format ":date_long" }} · {{ partial "format-duration.html" (partial "reading-time.html" .) }}</span>
           <strong>{{ .Title }}</strong>
         </a>
         {{ end }}

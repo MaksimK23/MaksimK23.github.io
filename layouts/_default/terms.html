@@ -1,13 +1,34 @@
 {{ define "main" }}
+{{- $major := slice -}}
+{{- $minor := slice -}}
+{{- range .Data.Terms.ByCount -}}
+  {{- if ge .Count 2 -}}
+    {{- $major = $major | append . -}}
+  {{- else -}}
+    {{- $minor = $minor | append . -}}
+  {{- end -}}
+{{- end -}}
 <section class="wrap hero hero-sm">
   <p class="eyebrow">Навигация</p>
   <h1>Темы</h1>
+  <p class="lede">Основные направления ({{ len $major }}) и узкие темы по одному материалу ({{ len $minor }}).</p>
 </section>
-<section class="wrap">
+<section class="wrap terms-wrap">
+  {{ with $major }}
+  <h2 class="terms-section-title">Основные темы <span>{{ len . }}</span></h2>
   <ul class="terms">
-    {{ range .Data.Terms.ByCount }}
-    <li><a href="{{ .Page.RelPermalink }}">#{{ .Page.Title }}</a><span>{{ .Count }}</span></li>
+    {{ range . }}
+    <li><a href="{{ .Page.RelPermalink }}">#{{ partial "norm-tag.html" .Page.Title }}</a><span>{{ .Count }}</span></li>
     {{ end }}
   </ul>
+  {{ end }}
+  {{ with $minor }}
+  <h2 class="terms-section-title">Другие темы (по 1 материалу) <span>{{ len . }}</span></h2>
+  <ul class="terms-minor">
+    {{ range . }}
+    <li><a href="{{ .Page.RelPermalink }}">#{{ partial "norm-tag.html" .Page.Title }}</a></li>
+    {{ end }}
+  </ul>
+  {{ end }}
 </section>
 {{ end }}

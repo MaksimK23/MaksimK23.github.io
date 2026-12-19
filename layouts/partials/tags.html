@@ -1,5 +1,5 @@
 {{ with .GetTerms "tags" }}
 <ul class="tags">
-  {{ range . }}<li><a href="{{ .RelPermalink }}">#{{ .LinkTitle }}</a></li>{{ end }}
+  {{ range . }}<li><a href="{{ .RelPermalink }}">#{{ partial "norm-tag.html" .LinkTitle }}</a></li>{{ end }}
 </ul>
 {{ end }}

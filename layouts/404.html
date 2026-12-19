@@ -2,6 +2,32 @@
 <section class="wrap hero">
   <p class="eyebrow">Ошибка 404</p>
   <h1>Такой страницы нет</h1>
-  <p class="lede">Возможно, статью переименовали. <a href="{{ "/" | relURL }}">Вернуться к списку статей</a>.</p>
+  <p class="lede">Возможно, статью переименовали или ссылка устарела. Попробуйте поиск или перейдите к разделу.</p>
+  <form class="home-search" action="{{ with site.GetPage "/search" }}{{ .RelPermalink }}{{ else }}/search/{{ end }}" method="get" role="search">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <label class="sr-only" for="notfound-q">Поиск по статьям</label>
+    <input id="notfound-q" type="search" name="q" placeholder="Найти статью…" autocomplete="off">
+    <button class="btn btn-primary" type="submit">Найти</button>
+  </form>
+  <div class="error-links">
+    <a class="home-pill" href="{{ "/" | relURL }}">Главная</a>
+    {{ with site.GetPage "/archive" }}<a class="home-pill" href="{{ .RelPermalink }}">Архив</a>{{ end }}
+    {{ with site.GetPage "/tags" }}<a class="home-pill" href="{{ .RelPermalink }}">Темы</a>{{ end }}
+    {{ with site.GetPage "/feedback" }}<a class="home-pill" href="{{ .RelPermalink }}">Редакция</a>{{ end }}
+  </div>
 </section>
+{{ $latest := first 3 (where site.RegularPages "Section" "articles").ByDate.Reverse }}
+{{ with $latest }}
+<section class="wrap error-latest" aria-label="Свежие статьи">
+  <p class="section-label">Свежие статьи</p>
+  <div class="related-grid">
+    {{ range . }}
+    <a class="related-card" href="{{ .RelPermalink }}">
+      <span class="meta">{{ .Date | time.Format ":date_long" }} · {{ partial "format-duration.html" (partial "reading-time.html" .) }}</span>
+      <strong>{{ .Title }}</strong>
+    </a>
+    {{ end }}
+  </div>
+</section>
+{{ end }}
 {{ end }}

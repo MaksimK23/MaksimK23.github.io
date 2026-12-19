@@ -1,0 +1,12 @@
+{{- $mins := int . -}}
+{{- if lt $mins 60 -}}
+  {{- printf "%d мин" $mins -}}
+{{- else -}}
+  {{- $h := div $mins 60 -}}
+  {{- $m := mod $mins 60 -}}
+  {{- if eq $m 0 -}}
+    {{- printf "%d ч" $h -}}
+  {{- else -}}
+    {{- printf "%d ч %d мин" $h $m -}}
+  {{- end -}}
+{{- end -}}

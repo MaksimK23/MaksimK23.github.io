@@ -2,7 +2,10 @@ export function initSite() {
   // Тема
   var toggle = document.getElementById('theme-toggle');
   function syncThemeState() {
-    if (toggle) toggle.setAttribute('aria-pressed', root.getAttribute('data-theme') === 'dark' ? 'true' : 'false');
+    var dark = root.getAttribute('data-theme') === 'dark';
+    if (toggle) toggle.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    var tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute('content', dark ? '#121513' : '#f6f3ec');
   }
   syncThemeState();
   if (toggle) toggle.addEventListener('click', function () {
@@ -114,7 +117,7 @@ export function initSite() {
       applyListView();
     });
   }
-  document.querySelectorAll('.chips').forEach(function (box) {
+  document.querySelectorAll('.list-section .chips').forEach(function (box) {
     box.addEventListener('click', function (e) {
       var b = e.target.closest('button.chip'); if (!b) return;
       box.querySelectorAll('button.chip').forEach(function (c) {
@@ -127,6 +130,66 @@ export function initSite() {
       applyListView();
     });
   });
+
+  /* ═════════ Архив: фильтр по названию и формату ═════════ */
+  var archControls = document.querySelector('[data-archive-controls]');
+  if (archControls) {
+    var archInput = archControls.querySelector('[data-archive-search]');
+    var archChips = archControls.querySelector('[data-archive-chips]');
+    var archCount = archControls.querySelector('[data-archive-count]');
+    var archEmpty = document.querySelector('[data-archive-empty]');
+    var archYears = Array.prototype.slice.call(document.querySelectorAll('[data-archive-year]'));
+    var archItems = Array.prototype.slice.call(document.querySelectorAll('.archive-item'));
+    var archTotal = archItems.length;
+    var archFmt = '';
+
+    function applyArchiveFilter() {
+      var q = archInput ? archInput.value.trim().toLowerCase() : '';
+      var visibleTotal = 0;
+      archYears.forEach(function (yearEl) {
+        var yearVisible = 0;
+        var months = yearEl.querySelectorAll('[data-archive-month]');
+        months.forEach(function (monthEl) {
+          var monthVisible = 0;
+          monthEl.querySelectorAll('.archive-item').forEach(function (item) {
+            var matchFmt = !archFmt || item.dataset.format === archFmt;
+            var matchQ = !q || (item.dataset.title || '').indexOf(q) !== -1;
+            var show = matchFmt && matchQ;
+            item.hidden = !show;
+            if (show) { monthVisible++; yearVisible++; visibleTotal++; }
+          });
+          monthEl.hidden = monthVisible === 0;
+        });
+        yearEl.hidden = yearVisible === 0;
+        var yc = yearEl.querySelector('[data-archive-year-count]');
+        if (yc) yc.textContent = String(yearVisible);
+      });
+      if (archCount) archCount.textContent = visibleTotal === archTotal ? archTotal + ' из ' + archTotal : 'Найдено ' + visibleTotal + ' из ' + archTotal;
+      if (archEmpty) archEmpty.hidden = visibleTotal > 0;
+    }
+
+    if (archInput) {
+      archInput.addEventListener('input', applyArchiveFilter);
+      archInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && archInput.value) {
+          archInput.value = '';
+          applyArchiveFilter();
+        }
+      });
+    }
+    if (archChips) {
+      archChips.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-archive-fmt]'); if (!b) return;
+        archChips.querySelectorAll('button[data-archive-fmt]').forEach(function (c) {
+          var active = c === b;
+          c.classList.toggle('is-active', active);
+          c.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        archFmt = b.dataset.archiveFmt || '';
+        applyArchiveFilter();
+      });
+    }
+  }
 
   // Быстрый переход к поиску по клавише "/"
   document.addEventListener('keydown', function (e) {
