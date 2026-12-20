@@ -273,6 +273,53 @@ async function callTelegramMultipart(method, formData, attempt = 0) {
   return data.result;
 }
 
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`
+    : `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function buildAudioCaption(article, articleUrl, audioMeta) {
+  const durLabel = audioMeta && audioMeta.duration ? ` (${fmtDuration(audioMeta.duration)})` : '';
+  const titleHtml = `<a href="${escapeHtml(articleUrl)}"><b>${escapeHtml(article.title)}</b></a>`;
+  const header = `🎧 <b>Новая статья · Аудиоверсия${durLabel}</b>\n\n${titleHtml}`;
+  const hashtags = formatHashtags(article.tags);
+  const footer = hashtags ? `\n\n${escapeHtml(hashtags)}` : '';
+
+  let lines = [];
+  if (audioMeta && Array.isArray(audioMeta.tgLines) && audioMeta.tgLines.length) {
+    lines = audioMeta.tgLines;
+  } else if (audioMeta && Array.isArray(audioMeta.chapters) && audioMeta.chapters.length) {
+    lines = audioMeta.chapters.map((c) => {
+      const prefix = c.level === 3 ? '· ' : '';
+      return `${prefix}${fmtDuration(c.start)} ${String(c.title || '').slice(0, 42)}`;
+    });
+  }
+
+  let bodyBlock = '';
+  if (lines.length) {
+    const tcText = `Таймкоды:\n${lines.join('\n')}`;
+    bodyBlock = `\n\n<blockquote expandable>${escapeHtml(tcText)}</blockquote>`;
+  } else if (article.description) {
+    bodyBlock = `\n\n${escapeHtml(article.description)}`;
+  }
+
+  const caption = `${header}${bodyBlock}${footer}`;
+  const plainLen = caption
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>').length;
+  if (plainLen > 1024) {
+    throw new Error(`Подпись для аудио слишком длинная: ${plainLen} / 1024 символов.`);
+  }
+  return caption;
+}
+
 async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap }) {
   const raw = fs.readFileSync(filePath, 'utf8');
   const article = parseFrontMatter(raw);
@@ -298,7 +345,7 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
   const existingId = channelMap ? channelMap.get(slug) : undefined;
   const effectiveMode = mode === 'upsert' ? (existingId ? 'update' : 'publish') : mode;
 
-  if ((effectiveMode === 'update' || effectiveMode === 'update-media') && !existingId) {
+  if ((effectiveMode === 'update' || effectiveMode === 'update-media' || effectiveMode === 'update-audio') && !existingId) {
     console.log(`Пропуск ${slug}: пост не найден в ${CHANNEL_ID}.`);
     return;
   }
@@ -313,14 +360,75 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
 
   const caption = buildCaption(article, articleUrl);
   const feedbackUrl = resolveFeedbackUrl();
-  const replyMarkup = {
-    inline_keyboard: [
-      [
-        { text: 'Читать статью →', url: articleUrl },
-        { text: 'Предложить разбор', url: feedbackUrl },
-      ],
-    ],
-  };
+  const pdfUrl = `${SITE_URL}/pdf/${slug}.pdf`;
+  const replyMarkup =
+    effectiveMode === 'update-audio'
+      ? {
+          inline_keyboard: [
+            [
+              { text: 'Читать статью →', url: articleUrl },
+              { text: 'Скачать PDF', url: pdfUrl },
+            ],
+            [{ text: 'Предложить разбор', url: feedbackUrl }],
+          ],
+        }
+      : {
+          inline_keyboard: [
+            [
+              { text: 'Читать статью →', url: articleUrl },
+              { text: 'Предложить разбор', url: feedbackUrl },
+            ],
+          ],
+        };
+
+  if (effectiveMode === 'update-audio') {
+    const metaPath = path.resolve('static/audio', `${slug}.json`);
+    const audioMeta = fs.existsSync(metaPath)
+      ? JSON.parse(fs.readFileSync(metaPath, 'utf8'))
+      : null;
+    const audioCaption = buildAudioCaption(article, articleUrl, audioMeta);
+    const repo = process.env.GITHUB_REPOSITORY || 'MaksimK23/MaksimK23.github.io';
+    const audioUrl = article.audio || `https://github.com/${repo}/releases/download/audio/${slug}.mp3`;
+    if (dryRun) {
+      console.log(`--- DRY RUN (update-audio #${existingId}) ---`);
+      console.log('Channel:', CHANNEL_ID);
+      console.log('Audio:', audioUrl);
+      console.log('Caption:\n' + audioCaption);
+      console.log('Buttons:', JSON.stringify(replyMarkup));
+      return;
+    }
+    const audioRes = await fetch(audioUrl);
+    if (!audioRes.ok) {
+      throw new Error(`Не удалось загрузить аудио ${audioUrl}: HTTP ${audioRes.status}`);
+    }
+    const audioBuf = await audioRes.arrayBuffer();
+    if (audioBuf.byteLength > 49.5 * 1024 * 1024) {
+      throw new Error(`MP3 превышает лимит Telegram Bot API (50 МБ): ${(audioBuf.byteLength / 1048576).toFixed(2)} МБ`);
+    }
+    const thumbPath = path.resolve('static/audio/cover-thumb.jpg');
+    const mediaObj = {
+      type: 'audio',
+      media: 'attach://audio',
+      caption: audioCaption,
+      parse_mode: 'HTML',
+      title: article.title.slice(0, 128),
+      performer: 'Красный Кабан',
+      duration: Math.round((audioMeta && audioMeta.duration) || 0),
+    };
+    const form = new FormData();
+    form.append('chat_id', CHANNEL_ID);
+    form.append('message_id', String(existingId));
+    if (fs.existsSync(thumbPath)) {
+      mediaObj.thumbnail = 'attach://thumb';
+      form.append('thumb', new Blob([fs.readFileSync(thumbPath)], { type: 'image/jpeg' }), 'thumb.jpg');
+    }
+    form.append('media', JSON.stringify(mediaObj));
+    form.append('reply_markup', JSON.stringify(replyMarkup));
+    form.append('audio', new Blob([audioBuf], { type: 'audio/mpeg' }), `${slug}.mp3`);
+    await callTelegramMultipart('editMessageMedia', form);
+    console.log(`Пост #${existingId} обновлён на аудиоверсию в ${CHANNEL_ID}: ${article.title} (${(audioBuf.byteLength / 1048576).toFixed(2)} МБ)`);
+    return;
+  }
 
   if (dryRun) {
     console.log(`--- DRY RUN (${effectiveMode}${existingId ? ` #${existingId}` : ''}) ---`);
@@ -504,7 +612,7 @@ async function handleWelcomePost(spec, { mode, dryRun }) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (!['publish', 'update', 'update-media', 'upsert'].includes(opts.mode)) {
+  if (!['publish', 'update', 'update-media', 'update-audio', 'upsert'].includes(opts.mode)) {
     throw new Error(`Неизвестный режим --mode: ${opts.mode}`);
   }
 
