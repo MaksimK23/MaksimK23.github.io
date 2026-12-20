@@ -354,7 +354,7 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
   const existingId = channelMap ? channelMap.get(slug) : undefined;
   const effectiveMode = mode === 'upsert' ? (existingId ? 'update' : 'publish') : mode;
 
-  if ((effectiveMode === 'update' || effectiveMode === 'update-media' || effectiveMode === 'update-audio' || effectiveMode === 'reply-audio') && !existingId) {
+  if ((effectiveMode === 'update' || effectiveMode === 'update-media' || effectiveMode === 'update-audio' || effectiveMode === 'reply-audio' || effectiveMode === 'update-buttons') && !existingId) {
     console.log(`Пропуск ${slug}: пост не найден в ${CHANNEL_ID}.`);
     return;
   }
@@ -372,13 +372,34 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
   const pdfUrl = `${SITE_URL}/pdf/${slug}.pdf`;
   const replyMarkup = {
     inline_keyboard: [
-      [
-        { text: 'Читать статью →', url: articleUrl },
-        { text: 'Скачать PDF', url: pdfUrl },
-      ],
+      [{ text: 'Читать статью →', url: articleUrl }],
+      [{ text: 'Скачать PDF-версию статьи', url: pdfUrl }],
       [{ text: 'Предложить разбор / Связь с редакцией', url: feedbackUrl }],
     ],
   };
+
+  if (effectiveMode === 'update-buttons') {
+    if (dryRun) {
+      console.log(`--- DRY RUN (update-buttons #${existingId}) ---`);
+      console.log('Buttons:', JSON.stringify(replyMarkup));
+      return;
+    }
+    try {
+      await callTelegram('editMessageReplyMarkup', {
+        chat_id: CHANNEL_ID,
+        message_id: existingId,
+        reply_markup: replyMarkup,
+      });
+      console.log(`Обновлены кнопки поста #${existingId} в ${CHANNEL_ID}: ${article.title}`);
+    } catch (err) {
+      if (/message is not modified/i.test(err.message)) {
+        console.log(`Кнопки без изменений (#${existingId}): ${article.title}`);
+      } else {
+        throw err;
+      }
+    }
+    return;
+  }
 
   if (effectiveMode === 'update-audio' || effectiveMode === 'reply-audio') {
     const metaPath = path.resolve('static/audio', `${slug}.json`);
@@ -625,9 +646,36 @@ async function handleWelcomePost(spec, { mode, dryRun }) {
   }
 }
 
+async function handleMsgButtons(spec, { dryRun }) {
+  const m = spec.match(/^msg:(\d+):([a-z0-9-]+)$/);
+  if (!m) throw new Error(`Ожидался формат msg:<messageId>:<slug>, получено: ${spec}`);
+  const messageId = parseInt(m[1], 10);
+  const slug = m[2];
+  const articleUrl = `${SITE_URL}/${slug}/`;
+  const pdfUrl = `${SITE_URL}/pdf/${slug}.pdf`;
+  const feedbackUrl = resolveFeedbackUrl();
+  const replyMarkup = {
+    inline_keyboard: [
+      [{ text: 'Читать статью →', url: articleUrl }],
+      [{ text: 'Скачать PDF-версию статьи', url: pdfUrl }],
+      [{ text: 'Предложить разбор / Связь с редакцией', url: feedbackUrl }],
+    ],
+  };
+  if (dryRun) {
+    console.log(`--- DRY RUN (msg buttons #${messageId}) ---`, JSON.stringify(replyMarkup));
+    return;
+  }
+  await callTelegram('editMessageReplyMarkup', {
+    chat_id: CHANNEL_ID,
+    message_id: messageId,
+    reply_markup: replyMarkup,
+  });
+  console.log(`Обновлены кнопки сообщения #${messageId} (${slug})`);
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (!['publish', 'update', 'update-media', 'update-audio', 'reply-audio', 'upsert'].includes(opts.mode)) {
+  if (!['publish', 'update', 'update-media', 'update-audio', 'reply-audio', 'update-buttons', 'upsert'].includes(opts.mode)) {
     throw new Error(`Неизвестный режим --mode: ${opts.mode}`);
   }
 
@@ -638,6 +686,11 @@ async function main() {
 
   if (/^welcome(?::\d+)?$/.test(opts.article)) {
     await handleWelcomePost(opts.article, { mode: opts.mode, dryRun: opts.dryRun });
+    return;
+  }
+
+  if (/^msg:\d+:[a-z0-9-]+$/.test(opts.article)) {
+    await handleMsgButtons(opts.article, { dryRun: opts.dryRun });
     return;
   }
 
