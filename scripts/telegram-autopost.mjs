@@ -226,8 +226,15 @@ async function fetchChannelMessageMap() {
       if (msgId < minOnPage) minOnPage = msgId;
       const m = block.match(slugRe);
       if (m) {
-        const prev = map.get(m[1]) || 0;
-        if (msgId > prev) map.set(m[1], msgId);
+        const isAudio = block.includes('tgme_widget_message_document_icon accent_bg audio');
+        const prev = map.get(m[1]);
+        if (!prev) {
+          map.set(m[1], { id: msgId, isAudio });
+        } else if (prev.isAudio && !isAudio) {
+          map.set(m[1], { id: msgId, isAudio });
+        } else if (prev.isAudio === isAudio && msgId > prev.id) {
+          map.set(m[1], { id: msgId, isAudio });
+        }
       }
     }
     if (!Number.isFinite(minOnPage) || !html.includes('data-before=') || (beforeId !== null && minOnPage >= beforeId)) {
@@ -235,7 +242,9 @@ async function fetchChannelMessageMap() {
     }
     beforeId = minOnPage;
   }
-  return map;
+  const result = new Map();
+  for (const [slug, info] of map.entries()) result.set(slug, info.id);
+  return result;
 }
 
 async function callTelegram(method, payload, attempt = 0) {
@@ -286,7 +295,7 @@ function fmtDuration(sec) {
 function buildAudioCaption(article, articleUrl, audioMeta) {
   const durLabel = audioMeta && audioMeta.duration ? ` (${fmtDuration(audioMeta.duration)})` : '';
   const titleHtml = `<a href="${escapeHtml(articleUrl)}"><b>${escapeHtml(article.title)}</b></a>`;
-  const header = `🎧 <b>Новая статья · Аудиоверсия${durLabel}</b>\n\n${titleHtml}`;
+  const header = `🎧 <b>Аудиоверсия статьи${durLabel}</b>\n\n${titleHtml}`;
   const hashtags = formatHashtags(article.tags);
   const footer = hashtags ? `\n\n${escapeHtml(hashtags)}` : '';
 
@@ -345,7 +354,7 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
   const existingId = channelMap ? channelMap.get(slug) : undefined;
   const effectiveMode = mode === 'upsert' ? (existingId ? 'update' : 'publish') : mode;
 
-  if ((effectiveMode === 'update' || effectiveMode === 'update-media' || effectiveMode === 'update-audio') && !existingId) {
+  if ((effectiveMode === 'update' || effectiveMode === 'update-media' || effectiveMode === 'update-audio' || effectiveMode === 'reply-audio') && !existingId) {
     console.log(`Пропуск ${slug}: пост не найден в ${CHANNEL_ID}.`);
     return;
   }
@@ -361,27 +370,17 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
   const caption = buildCaption(article, articleUrl);
   const feedbackUrl = resolveFeedbackUrl();
   const pdfUrl = `${SITE_URL}/pdf/${slug}.pdf`;
-  const replyMarkup =
-    effectiveMode === 'update-audio'
-      ? {
-          inline_keyboard: [
-            [
-              { text: 'Читать статью →', url: articleUrl },
-              { text: 'Скачать PDF', url: pdfUrl },
-            ],
-            [{ text: 'Предложить разбор', url: feedbackUrl }],
-          ],
-        }
-      : {
-          inline_keyboard: [
-            [
-              { text: 'Читать статью →', url: articleUrl },
-              { text: 'Предложить разбор', url: feedbackUrl },
-            ],
-          ],
-        };
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        { text: 'Читать статью →', url: articleUrl },
+        { text: 'Скачать PDF', url: pdfUrl },
+      ],
+      [{ text: 'Предложить разбор / Связь с редакцией', url: feedbackUrl }],
+    ],
+  };
 
-  if (effectiveMode === 'update-audio') {
+  if (effectiveMode === 'update-audio' || effectiveMode === 'reply-audio') {
     const metaPath = path.resolve('static/audio', `${slug}.json`);
     const audioMeta = fs.existsSync(metaPath)
       ? JSON.parse(fs.readFileSync(metaPath, 'utf8'))
@@ -390,7 +389,7 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
     const repo = process.env.GITHUB_REPOSITORY || 'MaksimK23/MaksimK23.github.io';
     const audioUrl = article.audio || `https://github.com/${repo}/releases/download/audio/${slug}.mp3`;
     if (dryRun) {
-      console.log(`--- DRY RUN (update-audio #${existingId}) ---`);
+      console.log(`--- DRY RUN (${effectiveMode} #${existingId}) ---`);
       console.log('Channel:', CHANNEL_ID);
       console.log('Audio:', audioUrl);
       console.log('Caption:\n' + audioCaption);
@@ -406,6 +405,26 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
       throw new Error(`MP3 превышает лимит Telegram Bot API (50 МБ): ${(audioBuf.byteLength / 1048576).toFixed(2)} МБ`);
     }
     const thumbPath = path.resolve('static/audio/cover-thumb.jpg');
+    const form = new FormData();
+    form.append('chat_id', CHANNEL_ID);
+    form.append('reply_markup', JSON.stringify(replyMarkup));
+    form.append('audio', new Blob([audioBuf], { type: 'audio/mpeg' }), `${slug}.mp3`);
+
+    if (effectiveMode === 'reply-audio') {
+      form.append('reply_parameters', JSON.stringify({ message_id: existingId }));
+      form.append('caption', audioCaption);
+      form.append('parse_mode', 'HTML');
+      form.append('title', article.title.slice(0, 128));
+      form.append('performer', 'Красный Кабан');
+      form.append('duration', String(Math.round((audioMeta && audioMeta.duration) || 0)));
+      if (fs.existsSync(thumbPath)) {
+        form.append('thumbnail', new Blob([fs.readFileSync(thumbPath)], { type: 'image/jpeg' }), 'thumb.jpg');
+      }
+      const sent = await callTelegramMultipart('sendAudio', form);
+      console.log(`Опубликована аудиоверсия (ответ на #${existingId}) в ${CHANNEL_ID}: msg #${sent.message_id} (${(audioBuf.byteLength / 1048576).toFixed(2)} МБ)`);
+      return;
+    }
+
     const mediaObj = {
       type: 'audio',
       media: 'attach://audio',
@@ -415,16 +434,12 @@ async function processArticle(filePath, { mode, dryRun, waitForLive, channelMap 
       performer: 'Красный Кабан',
       duration: Math.round((audioMeta && audioMeta.duration) || 0),
     };
-    const form = new FormData();
-    form.append('chat_id', CHANNEL_ID);
     form.append('message_id', String(existingId));
     if (fs.existsSync(thumbPath)) {
       mediaObj.thumbnail = 'attach://thumb';
       form.append('thumb', new Blob([fs.readFileSync(thumbPath)], { type: 'image/jpeg' }), 'thumb.jpg');
     }
     form.append('media', JSON.stringify(mediaObj));
-    form.append('reply_markup', JSON.stringify(replyMarkup));
-    form.append('audio', new Blob([audioBuf], { type: 'audio/mpeg' }), `${slug}.mp3`);
     await callTelegramMultipart('editMessageMedia', form);
     console.log(`Пост #${existingId} обновлён на аудиоверсию в ${CHANNEL_ID}: ${article.title} (${(audioBuf.byteLength / 1048576).toFixed(2)} МБ)`);
     return;
@@ -612,7 +627,7 @@ async function handleWelcomePost(spec, { mode, dryRun }) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (!['publish', 'update', 'update-media', 'update-audio', 'upsert'].includes(opts.mode)) {
+  if (!['publish', 'update', 'update-media', 'update-audio', 'reply-audio', 'upsert'].includes(opts.mode)) {
     throw new Error(`Неизвестный режим --mode: ${opts.mode}`);
   }
 
