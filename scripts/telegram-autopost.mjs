@@ -311,8 +311,15 @@ function buildAudioCaption(article, articleUrl, audioMeta) {
 
   let bodyBlock = '';
   if (lines.length) {
-    const tcText = `Таймкоды:\n${lines.join('\n')}`;
-    bodyBlock = `\n\n<blockquote expandable>${escapeHtml(tcText)}</blockquote>`;
+    const formattedLines = lines.map((line) => {
+      if (!line) return '';
+      if (/^[├└·]/.test(line)) return escapeHtml(line);
+      const m = line.match(/^(\d+(?::\d{2})+)\s+(.+)$/);
+      if (m) return `${m[1]} <b>${escapeHtml(m[2])}</b>`;
+      return escapeHtml(line);
+    });
+    const tcHtml = `<b>Таймкоды</b>\n\n${formattedLines.join('\n')}`;
+    bodyBlock = `\n\n<blockquote expandable>${tcHtml}</blockquote>`;
   } else if (article.description) {
     bodyBlock = `\n\n${escapeHtml(article.description)}`;
   }
@@ -646,7 +653,7 @@ async function handleWelcomePost(spec, { mode, dryRun }) {
   }
 }
 
-async function handleMsgButtons(spec, { dryRun }) {
+async function handleMsgAction(spec, { mode, dryRun }) {
   const m = spec.match(/^msg:(\d+):([a-z0-9-]+)$/);
   if (!m) throw new Error(`Ожидался формат msg:<messageId>:<slug>, получено: ${spec}`);
   const messageId = parseInt(m[1], 10);
@@ -661,6 +668,49 @@ async function handleMsgButtons(spec, { dryRun }) {
       [{ text: 'Предложить разбор / Связь с редакцией', url: feedbackUrl }],
     ],
   };
+
+  if (mode === 'update-audio-caption') {
+    const dir = path.resolve('content/articles');
+    let article = null;
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith('.md')) continue;
+      const parsed = parseFrontMatter(fs.readFileSync(path.join(dir, name), 'utf8'));
+      if (parsed && (parsed.slug || path.basename(name, '.md')) === slug) {
+        article = parsed;
+        break;
+      }
+    }
+    if (!article) throw new Error(`Не найдена статья со slug "${slug}"`);
+    const metaPath = path.resolve('static/audio', `${slug}.json`);
+    const audioMeta = fs.existsSync(metaPath)
+      ? JSON.parse(fs.readFileSync(metaPath, 'utf8'))
+      : null;
+    const caption = buildAudioCaption(article, articleUrl, audioMeta);
+    if (dryRun) {
+      console.log(`--- DRY RUN (update-audio-caption #${messageId}) ---`);
+      console.log(caption);
+      console.log('Buttons:', JSON.stringify(replyMarkup));
+      return;
+    }
+    try {
+      await callTelegram('editMessageCaption', {
+        chat_id: CHANNEL_ID,
+        message_id: messageId,
+        caption,
+        parse_mode: 'HTML',
+        reply_markup: replyMarkup,
+      });
+      console.log(`Обновлена подпись аудио-поста #${messageId} (${slug})`);
+    } catch (err) {
+      if (/message is not modified/i.test(err.message)) {
+        console.log(`Подпись #${messageId} без изменений.`);
+      } else {
+        throw err;
+      }
+    }
+    return;
+  }
+
   if (dryRun) {
     console.log(`--- DRY RUN (msg buttons #${messageId}) ---`, JSON.stringify(replyMarkup));
     return;
@@ -675,7 +725,7 @@ async function handleMsgButtons(spec, { dryRun }) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (!['publish', 'update', 'update-media', 'update-audio', 'reply-audio', 'update-buttons', 'upsert'].includes(opts.mode)) {
+  if (!['publish', 'update', 'update-media', 'update-audio', 'update-audio-caption', 'reply-audio', 'update-buttons', 'upsert'].includes(opts.mode)) {
     throw new Error(`Неизвестный режим --mode: ${opts.mode}`);
   }
 
@@ -690,7 +740,7 @@ async function main() {
   }
 
   if (/^msg:\d+:[a-z0-9-]+$/.test(opts.article)) {
-    await handleMsgButtons(opts.article, { dryRun: opts.dryRun });
+    await handleMsgAction(opts.article, { mode: opts.mode, dryRun: opts.dryRun });
     return;
   }
 
