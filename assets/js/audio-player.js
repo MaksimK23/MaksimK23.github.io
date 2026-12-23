@@ -120,6 +120,20 @@ function parseHeadingNode(node) {
   };
 }
 
+function replaceInlineMathForSpeech(clone) {
+  clone.querySelectorAll('.math-inline, .math').forEach(function (el) {
+    var sp = el.getAttribute('data-speech');
+    if (sp) {
+      el.replaceWith(document.createTextNode(' ' + sp + ' '));
+    } else {
+      el.remove();
+    }
+  });
+  clone.querySelectorAll('.fn-ref, .h-anchor, .quote-time, mjx-container, .MathJax, .katex, .katex-mathml, .katex-html, script, style, sup').forEach(function (rm) {
+    rm.remove();
+  });
+}
+
 function extractTtsSegments(prose, articleTitle) {
   var segments = [];
   var chapters = [];
@@ -165,6 +179,16 @@ function extractTtsSegments(prose, articleTitle) {
 
     if (skipUntilNextHeading) continue;
 
+    if (tag === 'FIGURE' && node.classList.contains('math-block')) {
+      var fSpeech = cleanSpeechText(node.getAttribute('data-speech') || '');
+      segments.push({
+        text: fSpeech || 'Формула приведена в тексте статьи.',
+        el: node,
+        kind: 'formula'
+      });
+      continue;
+    }
+
     if (tag === 'BLOCKQUOTE') {
       var qLabel = '';
       var headSpan = node.querySelector('.quote-head > span');
@@ -176,9 +200,8 @@ function extractTtsSegments(prose, articleTitle) {
         qLabel = 'Цитата из литературы';
       }
       var qClone = node.cloneNode(true);
-      qClone.querySelectorAll('.quote-head, .quote-time, .quote-more, .fn-ref, .h-anchor, mjx-container, .MathJax, script, style, sup').forEach(function (rm) {
-        rm.remove();
-      });
+      qClone.querySelectorAll('.quote-head, .quote-more').forEach(function (rm) { rm.remove(); });
+      replaceInlineMathForSpeech(qClone);
       qClone.querySelectorAll('a').forEach(function (a) {
         if (/^\s*\[?\d{1,2}:\d{2}(?::\d{2})?(?:\s*[—–-]\s*\d{1,2}:\d{2}(?::\d{2})?)?\]?\s*$/.test(a.textContent || '')) a.remove();
       });
@@ -197,9 +220,7 @@ function extractTtsSegments(prose, articleTitle) {
       for (var j = 0; j < targets.length; j++) {
         var el = targets[j];
         var clone = el.cloneNode(true);
-        clone.querySelectorAll('.fn-ref, .h-anchor, .quote-time, mjx-container, .MathJax, script, style, sup').forEach(function (rm) {
-          rm.remove();
-        });
+        replaceInlineMathForSpeech(clone);
         clone.querySelectorAll('a').forEach(function (a) {
           if (/^\s*\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*$/.test(a.textContent || '')) a.remove();
         });

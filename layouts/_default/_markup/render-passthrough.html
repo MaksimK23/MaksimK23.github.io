@@ -6,6 +6,8 @@
 */ -}}
 {{- .Page.Store.Set "hasMath" true -}}
 {{- $tex := .Inner -}}
+{{- $texTrim := trim $tex " \t\r\n" -}}
+{{- $speech := index site.Data.formula_speech $texTrim -}}
 {{- $block := eq .Type "block" -}}
 {{- $id := substr (sha1 (printf "%s:%s" .Type $tex)) 0 16 -}}
 {{- $job := resources.FromString (printf "math/%s.json" $id) (dict "tex" $tex "display" $block | jsonify) -}}
@@ -13,7 +15,7 @@
 {{- $src := printf "math/%s.png" $id | absURL -}}
 {{- $html := transform.ToMath $tex (dict "displayMode" $block "throwOnError" false "output" "htmlAndMathml") -}}
 {{- if $block -}}
-<figure class="math math-block MATHK{{ $id }}"><img class="math-iv" data-src="{{ $src }}" alt="{{ $tex }}" width="MATHW{{ $id }}" height="MATHH{{ $id }}"><span class="math-web">{{ $html }}</span></figure>
+<figure class="math math-block MATHK{{ $id }}"{{ with $speech }} data-speech="{{ . }}"{{ end }}><img class="math-iv" data-src="{{ $src }}" alt="{{ $tex }}" width="MATHW{{ $id }}" height="MATHH{{ $id }}"><span class="math-web">{{ $html }}</span></figure>
 {{- else -}}
-<span class="math math-inline"><img class="math-iv" data-src="{{ $src }}" alt="{{ $tex }}" width="MATHW{{ $id }}" height="MATHH{{ $id }}"><span class="math-web">{{ $html }}</span></span>
+<span class="math math-inline"{{ with $speech }} data-speech="{{ . }}"{{ end }}><img class="math-iv" data-src="{{ $src }}" alt="{{ $tex }}" width="MATHW{{ $id }}" height="MATHH{{ $id }}"><span class="math-web">{{ $html }}</span></span>
 {{- end -}}
