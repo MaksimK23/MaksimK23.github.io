@@ -498,9 +498,10 @@ export function initAudioPlayer(prose, article) {
 
     function matchChapterElement(ch) {
       if (ch.title === 'Введение') return prose.firstElementChild || prose;
-      var needle = cleanSpeechText(ch.title).toLowerCase();
+      var normMatch = function (s) { return cleanSpeechText(s).toLowerCase().replace(/[:.\u2014\u2013-]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+      var needle = normMatch(ch.title);
       for (var i = 0; i < domHeadings.length; i++) {
-        var cand = cleanSpeechText(domHeadings[i].info.display).toLowerCase();
+        var cand = normMatch(domHeadings[i].info.display);
         if (cand === needle || cand.indexOf(needle) >= 0 || needle.indexOf(cand) >= 0) {
           return domHeadings[i].el;
         }

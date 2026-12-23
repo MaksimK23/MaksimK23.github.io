@@ -4,6 +4,8 @@ date: 2026-11-30T08:05:00+01:00
 description: "Марксистско-ленинское исследование классовой структуры современного империализма в 2026 году: объективные критерии классов, границы совокупного рабочего, финансовая олигархия, мелкая буржуазия, роль промышленного ядра пролетариата и революционной партии."
 tags: ["классы", "пролетариат", "политэкономия", "империализм", "марксизм"]
 slug: "classes-and-proletariat-in-2026-analysis"
+audio: "https://github.com/MaksimK23/MaksimK23.github.io/releases/download/audio/classes-and-proletariat-in-2026-analysis.mp3"
+audio_meta: "/audio/classes-and-proletariat-in-2026-analysis.json"
 ---
 
 ### Обращение в редакцию

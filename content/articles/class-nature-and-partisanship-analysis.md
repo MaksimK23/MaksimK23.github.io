@@ -4,6 +4,8 @@ date: 2026-12-05T22:14:00+01:00
 description: "Научное объяснение категорий классовости и партийности: почему не бывает «нейтральной» экономики, права, СМИ и науки — на конкретных примерах от зарплат, «самозанятости» и налогов до образования и массовой культуры."
 tags: ["марксизм", "политэкономия", "диамат", "государство", "идеология", "классовая борьба", "классовость", "партийность"]
 slug: "class-nature-and-partisanship-analysis"
+audio: "https://github.com/MaksimK23/MaksimK23.github.io/releases/download/audio/class-nature-and-partisanship-analysis.mp3"
+audio_meta: "/audio/class-nature-and-partisanship-analysis.json"
 ---
 
 ### Обращение в редакцию
