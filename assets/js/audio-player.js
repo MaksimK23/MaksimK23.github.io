@@ -120,14 +120,235 @@ function parseHeadingNode(node) {
   };
 }
 
+/* ───────── Конвертер простых LaTeX-формул в русскую речь ───────── */
+var TEX_LETTERS_RU = {
+  a: 'а', b: 'бэ', c: 'цэ', d: 'дэ', e: 'е', f: 'эф', g: 'жэ', h: 'аш',
+  i: 'и', j: 'йот', k: 'ка', l: 'эль', m: 'эм', n: 'эн', o: 'о', p: 'пэ',
+  q: 'ку', r: 'эр', s: 'эс', t: 'тэ', u: 'у', v: 'вэ', w: 'дубль-вэ',
+  x: 'икс', y: 'игрек', z: 'зэт',
+  A: 'а', B: 'бэ', C: 'цэ', D: 'дэ', E: 'е', F: 'эф', G: 'жэ', H: 'аш',
+  I: 'и', J: 'йот', K: 'ка', L: 'эль', M: 'эм', N: 'эн', O: 'о', P: 'пэ',
+  Q: 'ку', R: 'эр', S: 'эс', T: 'тэ', U: 'у', V: 'вэ', W: 'дубль-вэ',
+  X: 'икс', Y: 'игрек', Z: 'зэт'
+};
+
+var TEX_GREEK_RU = {
+  alpha: 'альфа', beta: 'бета', gamma: 'гамма', Gamma: 'гамма',
+  delta: 'дельта', Delta: 'дельта', epsilon: 'эпсилон', varepsilon: 'эпсилон',
+  zeta: 'дзета', eta: 'эта', theta: 'тета', Theta: 'тета',
+  lambda: 'лямбда', Lambda: 'лямбда', mu: 'мю', nu: 'ню', xi: 'кси',
+  pi: 'пи', Pi: 'пи', rho: 'ро', sigma: 'сигма', Sigma: 'сигма',
+  tau: 'тау', varphi: 'фи', phi: 'фи', Phi: 'фи',
+  chi: 'хи', psi: 'пси', Psi: 'пси', omega: 'омега', Omega: 'омега',
+  hbar: 'постоянная Планка с чертой', infty: 'бесконечность'
+};
+
+var TEX_OPS_RU = [
+  [/\\operatorname\{([^}]+)\}/g, ' $1 '],
+  [/\\(?:text|mathrm|mathbf|mathit|mathsf|mathbb)\{([^}]+)\}/g, ' $1 '],
+  [/\\mathcal\{P\}/g, ' множество подмножеств '],
+  [/\\mathcal\{([^}]+)\}/g, ' $1 '],
+  [/\\(?:left|right|big|Big|bigg|Bigg)\b/g, ' '],
+  [/\\(?:quad|qquad|,|;|!|:|\s)+(?=[\\a-zA-Z0-9(])/g, ' '],
+  [/\\\{/g, ' множество '],
+  [/\\\}/g, ' '],
+  [/\\langle/g, ' пара '],
+  [/\\rangle/g, ' '],
+  [/\\(?:emptyset|varnothing)\b/g, ' пустое множество '],
+  [/\\exists!/g, ' существует единственный '],
+  [/\\exists\b/g, ' существует '],
+  [/\\forall\b/g, ' для любого '],
+  [/\\notin\b/g, ' не принадлежит '],
+  [/\\in\b/g, ' принадлежит '],
+  [/\\subseteq\b/g, ' является подмножеством '],
+  [/\\subset\b/g, ' строгое подмножество '],
+  [/\\supset\b/g, ' включает '],
+  [/\\cup\b/g, ' объединение с '],
+  [/\\cap\b/g, ' пересечение с '],
+  [/\\leftrightarrow\b/g, ' тогда и только тогда когда '],
+  [/\\Leftrightarrow\b/g, ' равносильно '],
+  [/\\(?:rightarrow|to)\b/g, ' следует '],
+  [/\\Rightarrow\b/g, ' влечёт '],
+  [/\\nvdash\b/g, ' не выводит '],
+  [/\\vdash\b/g, ' выводит '],
+  [/\\land\b/g, ' и '],
+  [/\\lor\b/g, ' или '],
+  [/\\neg\b/g, ' не '],
+  [/\\(?:neq|ne)\b/g, ' не равно '],
+  [/\\(?:leq|le)\b/g, ' меньше или равно '],
+  [/\\(?:geq|ge)\b/g, ' больше или равно '],
+  [/\\approx\b/g, ' примерно равно '],
+  [/\\equiv\b/g, ' тождественно '],
+  [/\\pm\b/g, ' плюс-минус '],
+  [/\\mp\b/g, ' минус-плюс '],
+  [/\\(?:cdot|times)\b/g, ' умножить на '],
+  [/\\div\b/g, ' делить на '],
+  [/\\partial\b/g, ' частная производная '],
+  [/\\oint\b/g, ' контурный интеграл '],
+  [/\\int\b/g, ' интеграл '],
+  [/\\sum\b/g, ' сумма '],
+  [/\\prod\b/g, ' произведение '],
+  [/\\(?:dots|ldots|cdots)\b/g, ' и так далее '],
+  [/\\mid\b/g, ' при условии '],
+  [/\\cos\b/g, ' косинус '],
+  [/\\sin\b/g, ' синус '],
+  [/\\(?:tan|tg)\b/g, ' тангенс '],
+  [/\\ln\b/g, ' натуральный логарифм '],
+  [/\\log\b/g, ' логарифм '],
+  [/\\exp\b/g, ' экспонента от '],
+  [/\\Re\b/g, ' действительная часть '],
+  [/\\Im\b/g, ' мнимая часть ']
+];
+
+function extractBracedArg(s, pos) {
+  while (pos < s.length && /\s/.test(s[pos])) pos++;
+  if (pos >= s.length) return { val: '', end: pos };
+  if (s[pos] === '{') {
+    var depth = 1;
+    var i = pos + 1;
+    while (i < s.length && depth > 0) {
+      if (s[i] === '{') depth++;
+      else if (s[i] === '}') depth--;
+      i++;
+    }
+    return { val: s.slice(pos + 1, i - 1), end: i };
+  }
+  if (s[pos] === '\\') {
+    var m = s.slice(pos).match(/^\\[a-zA-Z]+/);
+    if (m) return { val: m[0], end: pos + m[0].length };
+  }
+  return { val: s[pos], end: pos + 1 };
+}
+
+function replaceTexCmdsWithArgs(s) {
+  var out = '';
+  var i = 0;
+  while (i < s.length) {
+    if (s.startsWith('\\frac', i) || s.startsWith('\\dfrac', i) || s.startsWith('\\tfrac', i)) {
+      var cmdLen = s[i + 1] === 'f' ? 5 : 6;
+      var a = extractBracedArg(s, i + cmdLen);
+      var b = extractBracedArg(s, a.end);
+      out += ' ' + replaceTexCmdsWithArgs(a.val) + ' делённое на ' + replaceTexCmdsWithArgs(b.val) + ' ';
+      i = b.end;
+      continue;
+    }
+    if (s.startsWith('\\sqrt', i)) {
+      var j = i + 5;
+      var deg = '';
+      while (j < s.length && /\s/.test(s[j])) j++;
+      if (s[j] === '[') {
+        var rb = s.indexOf(']', j + 1);
+        if (rb > j) { deg = s.slice(j + 1, rb).trim(); j = rb + 1; }
+      }
+      var rad = extractBracedArg(s, j);
+      var radRu = replaceTexCmdsWithArgs(rad.val);
+      if (deg === '3') out += ' кубический корень из ' + radRu + ' ';
+      else if (deg) out += ' корень степени ' + replaceTexCmdsWithArgs(deg) + ' из ' + radRu + ' ';
+      else out += ' корень из ' + radRu + ' ';
+      i = rad.end;
+      continue;
+    }
+    if (s.startsWith('\\bar', i) || s.startsWith('\\overline', i)) {
+      var bl = s.startsWith('\\overline', i) ? 9 : 4;
+      var ba = extractBracedArg(s, i + bl);
+      out += ' сопряжённое ' + replaceTexCmdsWithArgs(ba.val) + ' ';
+      i = ba.end;
+      continue;
+    }
+    if (s.startsWith('\\hat', i)) {
+      var ha = extractBracedArg(s, i + 4);
+      out += ' оператор ' + replaceTexCmdsWithArgs(ha.val) + ' ';
+      i = ha.end;
+      continue;
+    }
+    if (s[i] === '^') {
+      var ea = extractBracedArg(s, i + 1);
+      var ev = ea.val.trim();
+      if (ev === '2') out += ' в квадрате ';
+      else if (ev === '3') out += ' в кубе ';
+      else if (ev === '-1') out += ' в минус первой степени ';
+      else out += ' в степени ' + replaceTexCmdsWithArgs(ev) + ' ';
+      i = ea.end;
+      continue;
+    }
+    if (s[i] === '_') {
+      var sa = extractBracedArg(s, i + 1);
+      out += ' ' + replaceTexCmdsWithArgs(sa.val) + ' ';
+      i = sa.end;
+      continue;
+    }
+    out += s[i];
+    i++;
+  }
+  return out;
+}
+
+function texToRu(rawTex) {
+  var t = String(rawTex || '').trim();
+  if (!t) return '';
+  t = t.replace(/\{,\}/g, ',').replace(/\\%/g, ' процентов ').replace(/\\,/g, ' ');
+  t = replaceTexCmdsWithArgs(t);
+  for (var i = 0; i < TEX_OPS_RU.length; i++) {
+    t = t.replace(TEX_OPS_RU[i][0], TEX_OPS_RU[i][1]);
+  }
+  t = t.replace(/\\([a-zA-Z]+)/g, function (_, name) {
+    return TEX_GREEK_RU[name] ? (' ' + TEX_GREEK_RU[name] + ' ') : ' ';
+  });
+  // Базовые символы вне команд (не трогаем дефис внутри русских слов вроде «множество-степень» и «плюс-минус»)
+  t = t.replace(/[|]/g, ' ');
+  t = t.replace(/%/g, ' процентов ');
+  t = t.replace(/=/g, ' равно ');
+  t = t.replace(/</g, ' меньше ');
+  t = t.replace(/>/g, ' больше ');
+  t = t.replace(/\+/g, ' плюс ');
+  t = t.replace(/([а-яёА-ЯЁ])\s*[-−–]\s*([а-яёА-ЯЁ])/g, '$1-$2');
+  t = t.replace(/(?<![а-яёА-ЯЁ])[-−–]|[-−–](?![а-яёА-ЯЁ])/g, ' минус ');
+  t = t.replace(/:/g, ' к ');
+  t = t.replace(/'/g, ' штрих ');
+  t = t.replace(/[*]/g, ' умножить на ');
+  t = t.replace(/\//g, ' делить на ');
+  t = t.replace(/[{}]/g, ' ');
+  // Отделяем цифры от букв: 15x -> 15 x, 2a -> 2 a
+  t = t.replace(/(\d)([A-Za-z])/g, '$1 $2');
+  // Одиночные латинские буквы -> русское название (многобуквенные аббревиатуры вроде USD/ZF/BTC оставляем)
+  t = t.replace(/(?<![A-Za-zА-Яа-яЁё])([A-Za-z])(?![A-Za-zА-Яа-яЁё])/g, function (_, ch) {
+    return TEX_LETTERS_RU[ch] || ch;
+  });
+  // Убираем случайные «минус» при переносе внутри слов, чистим пробелы
+  t = t.replace(/\s+/g, ' ').trim();
+  return t;
+}
+
+function shouldSkipInlineMath(el, tex) {
+  var trimmed = (tex || '').trim();
+  if (!trimmed) return true;
+  // Одиночная буква в скобках вроде «($v$)», «($m$)», «($c$)», «($K$)» — характерно для политэкономии
+  if (/^[A-Za-z]'?$/.test(trimmed)) {
+    var prev = el.previousSibling && el.previousSibling.textContent || '';
+    var next = el.nextSibling && el.nextSibling.textContent || '';
+    if (/\(\s*$/.test(prev) && /^\s*\)/.test(next)) return true;
+    // Одиночные c/v/m/K сразу после русского названия термина (например «переменный капитал $v$»)
+    if (/^[Kcvm]$/.test(trimmed) && /(?:капитал|стоимост|прибыл|затрат)[а-яё]*\s+$/i.test(prev)) return true;
+  }
+  return false;
+}
+
 function replaceInlineMathForSpeech(clone) {
   clone.querySelectorAll('.math-inline, .math').forEach(function (el) {
     var sp = el.getAttribute('data-speech');
     if (sp) {
       el.replaceWith(document.createTextNode(' ' + sp + ' '));
-    } else {
-      el.remove();
+      return;
     }
+    var tex = el.getAttribute('data-tex') || '';
+    if (tex && !shouldSkipInlineMath(el, tex)) {
+      var spoken = texToRu(tex);
+      if (spoken) {
+        el.replaceWith(document.createTextNode(' ' + spoken + ' '));
+        return;
+      }
+    }
+    el.remove();
   });
   clone.querySelectorAll('.fn-ref, .h-anchor, .quote-time, mjx-container, .MathJax, .katex, .katex-mathml, .katex-html, script, style, sup').forEach(function (rm) {
     rm.remove();
@@ -181,6 +402,10 @@ function extractTtsSegments(prose, articleTitle) {
 
     if (tag === 'FIGURE' && node.classList.contains('math-block')) {
       var fSpeech = cleanSpeechText(node.getAttribute('data-speech') || '');
+      if (!fSpeech) {
+        var fTex = node.getAttribute('data-tex') || '';
+        if (fTex) fSpeech = cleanSpeechText(texToRu(fTex));
+      }
       segments.push({
         text: fSpeech || 'Формула приведена в тексте статьи.',
         el: node,
