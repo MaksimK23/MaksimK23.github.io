@@ -106,7 +106,7 @@ function parseHeadingNode(node) {
   var clone = node.cloneNode(true);
   clone.querySelectorAll('.h-anchor, .block-time, .quote-time').forEach(function (rm) { rm.remove(); });
   var t = cleanSpeechText(clone.textContent || '');
-  var m = t.match(/^Блок\s+(\d+)\s*[:.—–-]?\s*(.+)$/i);
+  var m = t.match(/^(?:Глава|Блок)\s+(\d+)\s*[:.—–-]?\s*(.+)$/i);
   if (m) {
     var rest = m[2].trim();
     return {

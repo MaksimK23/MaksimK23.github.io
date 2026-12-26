@@ -533,7 +533,7 @@ export function initArticle(prose, article) {
     }
   });
 
-  /* ═════════ Заголовки «Блок N»: время → перемотка ═════════ */
+  /* ═════════ Заголовки «Глава N» (и устар. «Блок N»): время → перемотка ═════════ */
   prose.querySelectorAll('.block-time[data-range]').forEach(function (el) {
     if (!mainVideo) return;
     var start = toSec(el.dataset.range.split(/[—–-]/)[0].trim());
@@ -543,20 +543,20 @@ export function initArticle(prose, article) {
     el.replaceWith(b);
   });
 
-  /* ═════════ Структурная карта: список «Блок N …» → ссылки на разделы ═════════ */
+  /* ═════════ Структурная карта: список «Глава N …» (и устар. «Блок N …») → ссылки на разделы ═════════ */
   prose.querySelectorAll('ol, ul').forEach(function (list) {
     var items = list.querySelectorAll(':scope > li');
     if (items.length < 3) return;
-    var ok = Array.prototype.every.call(items, function (li) { return /^\s*Блок\s+\d+/.test(li.textContent); });
+    var ok = Array.prototype.every.call(items, function (li) { return /^\s*(?:Глава|Блок)\s+\d+/.test(li.textContent); });
     if (!ok) return;
     list.classList.add('structure-map');
     items.forEach(function (li) {
-      var m = li.textContent.trim().match(/^Блок\s+(\d+)\s*(?:\[([^\]]+)\])?\s*[:.—-]?\s*(.*)$/);
+      var m = li.textContent.trim().match(/^(?:Глава|Блок)\s+(\d+)\s*(?:\[([^\]]+)\])?\s*[:.—-]?\s*(.*)$/);
       if (!m) return;
       var h = prose.querySelector('.block-heading[data-block="' + m[1] + '"]');
       var a = document.createElement(h ? 'a' : 'div');
       if (h) a.href = '#' + h.id;
-      var num = document.createElement('span'); num.className = 'sm-num'; num.textContent = 'Блок ' + m[1]; if (m[2]) { var time = document.createElement('span'); time.className = 'sm-time'; time.textContent = m[2]; num.appendChild(time); } var smTitle = document.createElement('span'); smTitle.className = 'sm-title'; smTitle.textContent = m[3]; a.appendChild(num); a.appendChild(smTitle);
+      var num = document.createElement('span'); num.className = 'sm-num'; num.textContent = 'Глава ' + m[1]; if (m[2]) { var time = document.createElement('span'); time.className = 'sm-time'; time.textContent = m[2]; num.appendChild(time); } var smTitle = document.createElement('span'); smTitle.className = 'sm-title'; smTitle.textContent = m[3]; a.appendChild(num); a.appendChild(smTitle);
       li.replaceChildren(a);
     });
   });

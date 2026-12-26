@@ -35,7 +35,7 @@ published_date: //article//header//time/@datetime
 @remove: //div[has-class("mini-bar")]
 # Видео: на сайте до клика показывается обложка, для Telegram возвращаем адрес плеера
 @set_attr(src, @data-src): //iframe[@data-src]
-# Заголовки «Блок N»: номер и время отдельной строкой
+# Заголовки «Глава N» (и устар. «Блок N»): номер и время отдельной строкой
 @after(" · "): //span[has-class("block-num")]
 @after(". "): //span[has-class("block-kicker")]
 # Выделенные блоки (тезис, факт, критика) — как цитаты

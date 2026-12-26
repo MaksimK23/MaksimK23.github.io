@@ -525,10 +525,10 @@ function markdownToHtml(md) {
       const lvl = hm[1].length;
       const rawText = hm[2];
       const id = slugifyId(rawText, usedIds);
-      const bm = rawText.match(/^Блок\s+(\d+)\s*(?:\[([^\]]+)\])?\s*[:.—-]\s*(.+)$/);
+      const bm = rawText.match(/^(?:Глава|Блок)\s+(\d+)\s*(?:\[([^\]]+)\])?\s*[:.—-]\s*(.+)$/);
       if (bm) {
         const rangeHtml = bm[2] ? `<span class="block-time" data-range="${escHtml(bm[2])}">${escHtml(bm[2])}</span>` : '';
-        out.push(`<h${lvl} id="${id}" class="block-heading" data-block="${bm[1]}"><span class="block-kicker"><span class="block-num">Блок ${bm[1]}</span>${rangeHtml}</span><span class="block-title">${inlineMd(bm[3])}</span></h${lvl}>`);
+        out.push(`<h${lvl} id="${id}" class="block-heading" data-block="${bm[1]}"><span class="block-kicker"><span class="block-num">Глава ${bm[1]}</span>${rangeHtml}</span><span class="block-title">${inlineMd(bm[3])}</span></h${lvl}>`);
       } else {
         out.push(`<h${lvl} id="${id}">${inlineMd(rawText)}</h${lvl}>`);
       }
@@ -809,7 +809,7 @@ async function buildPrintDocument(job) {
       const titleText = titleM[1].replace(/<[^>]+>/g, '').trim();
       tocItems.push({ id, num: numText, time: timeText, title: titleText });
       const timePart = timeText ? ` <span class="block-time">${escHtml(timeText)}</span>` : '';
-      // Визуально чистый kicker + разделитель для PDF-закладки (innerText: "Блок 1 · Название")
+      // Визуально чистый kicker + разделитель для PDF-закладки (innerText: "Глава 1 — Название")
       return `<h2${attrs}><span class="block-kicker"><span class="block-num">${escHtml(numText)}</span>${timePart}<span class="pdf-outline-sep"> — </span></span><span class="block-title">${titleM[1]}</span></h2>`;
     }
     const plain = inner.replace(/<[^>]+>/g, '').trim();
@@ -1673,7 +1673,7 @@ async function main() {
     const outPdf = outIdx !== -1 ? path.resolve(args[outIdx + 1]) : path.resolve(`${slug}.pdf`);
 
     const plainForTime = body
-      .replace(/^[\s\S]*?(##\s+Блок\s+1\b)/, '$1')
+      .replace(/^[\s\S]*?(##\s+(?:Глава|Блок)\s+1\b)/, '$1')
       .replace(/\n#{2,4}\s+(?:Библиографический список|Список литературы)[\s\S]*$/, '');
     const words = body.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
     const readWords = plainForTime.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;

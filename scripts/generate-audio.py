@@ -237,12 +237,12 @@ def clean_inline(text: str) -> str:
 
 def clean_chapter_title(raw_heading: str) -> tuple[str, str]:
     """
-    Превращает 'Блок 1 [00:00:00 — 00:02:26]: Название' ->
+    Превращает 'Глава 1 [00:00:00 — 00:02:26]: Название' (и устар. 'Блок 1 ...') ->
       display_title: '1. Название'
       spoken_title:  'Глава 1. Название.'
     """
     h = clean_inline(raw_heading)
-    m = re.match(r"^Блок\s+(\d+)\s*[:.—–-]\s*(.+)$", h, re.I)
+    m = re.match(r"^(?:Глава|Блок)\s+(\d+)\s*[:.—–-]\s*(.+)$", h, re.I)
     if m:
         num, rest = m.group(1), m.group(2).strip()
         return f"{num}. {rest}", f"Глава {num}. {rest}."
