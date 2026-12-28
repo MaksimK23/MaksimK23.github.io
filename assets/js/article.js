@@ -66,7 +66,6 @@ export function initArticle(prose, article) {
     videos[v.id] = v; if (!mainVideo) mainVideo = v;
     wrap.querySelector('.yt-facade').addEventListener('click', function () { startVideo(v, 0); });
     wrap.querySelector('[data-mini-close]').addEventListener('click', function () { v.miniOff = true; v.miniActive = false; if (v.player && v.player.pauseVideo) v.player.pauseVideo(); updateMini(); });
-    wrap.querySelector('[data-mini-back]').addEventListener('click', function () { v.slot.scrollIntoView(scrollOptions('center')); });
     new IntersectionObserver(function (en) { v.inView = en[0].isIntersecting; if (v.inView) v.miniOff = false; updateMini(); }, { threshold: 0.25 }).observe(v.slot);
   });
   function updateMini() {
@@ -1121,7 +1120,12 @@ export function initArticle(prose, article) {
       var hideTimer = null;
       var targetTimer = null;
       var returnTimer = null;
-      var touchQuery = window.matchMedia('(hover: none)');
+      var touchQuery = window.matchMedia('(hover: none), (pointer: coarse)');
+      var lastPointerType = '';
+      var lastTouchTime = 0;
+      function isTouchInteraction() {
+        return lastPointerType === 'touch' || lastPointerType === 'pen' || (Date.now() - lastTouchTime < 700) || touchQuery.matches;
+      }
 
       function hideAllBackLinks() {
         Object.keys(refs).forEach(function (key) {
@@ -1207,6 +1211,7 @@ export function initArticle(prose, article) {
         } else if (top < 68) {
           top = rect.bottom + 8 <= vh - 80 ? rect.bottom + 8 : 68;
         }
+        top = Math.max(68, Math.min(top, Math.max(68, vh - pr.height - 12)));
         pop.style.left = Math.round(left) + 'px';
         pop.style.top = Math.round(top) + 'px';
       }
@@ -1219,7 +1224,7 @@ export function initArticle(prose, article) {
         }
         var nums = anchor.dataset.fn.split(',').map(function (s) { return parseInt(s, 10); });
         pop.replaceChildren();
-        nums.forEach(function (n) {
+        nums.forEach(function (n, idx) {
           var item = refs[n];
           if (!item) return;
           var card = document.createElement('div');
@@ -1228,6 +1233,8 @@ export function initArticle(prose, article) {
           head.className = 'fn-pop-head';
           var title = document.createElement('span');
           title.textContent = 'Источник [' + n + ']';
+          var actions = document.createElement('span');
+          actions.className = 'fn-pop-actions';
           var jump = document.createElement('a');
           jump.className = 'fn-pop-jump';
           jump.href = '#' + item.id;
@@ -1236,8 +1243,18 @@ export function initArticle(prose, article) {
             e.preventDefault();
             jumpToRef(item.id, anchor);
           });
+          actions.appendChild(jump);
+          if (idx === 0) {
+            var closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'fn-pop-close';
+            closeBtn.setAttribute('aria-label', 'Закрыть');
+            closeBtn.textContent = '✕';
+            closeBtn.addEventListener('click', function () { closePop(); });
+            actions.appendChild(closeBtn);
+          }
           head.appendChild(title);
-          head.appendChild(jump);
+          head.appendChild(actions);
           var body = document.createElement('div');
           body.className = 'fn-pop-body';
           body.innerHTML = item.html;
@@ -1269,22 +1286,36 @@ export function initArticle(prose, article) {
       }
 
       fnLinks.forEach(function (a) {
+        a.addEventListener('pointerdown', function (e) {
+          lastPointerType = e.pointerType || '';
+          if (e.pointerType === 'touch' || e.pointerType === 'pen') lastTouchTime = Date.now();
+        });
+        a.addEventListener('touchstart', function () {
+          lastPointerType = 'touch';
+          lastTouchTime = Date.now();
+        }, { passive: true });
         a.addEventListener('mouseenter', function () {
-          if (!touchQuery.matches) openPop(a);
+          if (!isTouchInteraction()) openPop(a);
         });
         a.addEventListener('mouseleave', function () {
-          if (!touchQuery.matches) scheduleHide();
+          if (!isTouchInteraction()) scheduleHide();
         });
-        a.addEventListener('focusin', function () { openPop(a); });
+        a.addEventListener('focusin', function () {
+          if (isTouchInteraction()) return;
+          try { if (!a.matches(':focus-visible')) return; } catch (err) {}
+          openPop(a);
+        });
         a.addEventListener('focusout', function () {
+          if (isTouchInteraction()) return;
           setTimeout(function () {
             if (!pop.contains(document.activeElement) && document.activeElement !== a) scheduleHide();
           }, 80);
         });
         a.addEventListener('click', function (e) {
           e.preventDefault();
-          if (touchQuery.matches && activeAnchor !== a) {
-            openPop(a);
+          if (isTouchInteraction()) {
+            if (activeAnchor === a && !pop.hidden) closePop();
+            else openPop(a);
             return;
           }
           jumpToRef(a.getAttribute('href').slice(1), a);
@@ -1293,8 +1324,25 @@ export function initArticle(prose, article) {
 
       pop.addEventListener('mouseenter', function () { clearTimeout(hideTimer); });
       pop.addEventListener('mouseleave', function () {
-        if (!touchQuery.matches) scheduleHide();
+        if (!isTouchInteraction()) scheduleHide();
       });
+      var tapStartX = 0;
+      var tapStartY = 0;
+      var tapOutside = false;
+      document.addEventListener('touchstart', function (e) {
+        if (pop.hidden || !e.touches || !e.touches.length) { tapOutside = false; return; }
+        if (pop.contains(e.target) || e.target.closest('.fn-ref')) { tapOutside = false; return; }
+        tapOutside = true;
+        tapStartX = e.touches[0].clientX;
+        tapStartY = e.touches[0].clientY;
+      }, { passive: true });
+      document.addEventListener('touchend', function (e) {
+        if (!tapOutside || pop.hidden || !e.changedTouches || !e.changedTouches.length) return;
+        tapOutside = false;
+        var dx = Math.abs(e.changedTouches[0].clientX - tapStartX);
+        var dy = Math.abs(e.changedTouches[0].clientY - tapStartY);
+        if (dx < 12 && dy < 12) closePop();
+      }, { passive: true });
       document.addEventListener('click', function (e) {
         if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.fn-ref')) closePop();
       });
