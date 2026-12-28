@@ -92,13 +92,16 @@ function parseHeadingNode(node) {
   var numEl = node.querySelector('.block-num');
   var titleEl = node.querySelector('.block-title');
   if (numEl && titleEl) {
-    var numMatch = (numEl.textContent || '').match(/\d+/);
+    var numRaw = (numEl.textContent || '').trim();
+    var unitMatch = numRaw.match(/^(Глава|Блок)\b/i);
+    var unitLabel = unitMatch ? (unitMatch[1].charAt(0).toUpperCase() + unitMatch[1].slice(1).toLowerCase()) : 'Глава';
+    var numMatch = numRaw.match(/\d+/);
     var num = numMatch ? numMatch[0] : '';
     var titleText = cleanSpeechText(titleEl.textContent || '');
     if (num && titleText) {
       return {
         display: num + '. ' + titleText,
-        spoken: 'Глава ' + num + '. ' + titleText + (/[.!?]$/.test(titleText) ? '' : '.')
+        spoken: unitLabel + ' ' + num + '. ' + titleText + (/[.!?]$/.test(titleText) ? '' : '.')
       };
     }
   }
@@ -106,12 +109,13 @@ function parseHeadingNode(node) {
   var clone = node.cloneNode(true);
   clone.querySelectorAll('.h-anchor, .block-time, .quote-time').forEach(function (rm) { rm.remove(); });
   var t = cleanSpeechText(clone.textContent || '');
-  var m = t.match(/^(?:Глава|Блок)\s+(\d+)\s*[:.—–-]?\s*(.+)$/i);
+  var m = t.match(/^(Глава|Блок)\s+(\d+)\s*[:.—–-]?\s*(.+)$/i);
   if (m) {
-    var rest = m[2].trim();
+    var unit = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+    var rest = m[3].trim();
     return {
-      display: m[1] + '. ' + rest,
-      spoken: 'Глава ' + m[1] + '. ' + rest + (/[.!?]$/.test(rest) ? '' : '.')
+      display: m[2] + '. ' + rest,
+      spoken: unit + ' ' + m[2] + '. ' + rest + (/[.!?]$/.test(rest) ? '' : '.')
     };
   }
   return {

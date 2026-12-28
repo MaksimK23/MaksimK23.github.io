@@ -525,10 +525,10 @@ function markdownToHtml(md) {
       const lvl = hm[1].length;
       const rawText = hm[2];
       const id = slugifyId(rawText, usedIds);
-      const bm = rawText.match(/^(?:Глава|Блок)\s+(\d+)\s*(?:\[([^\]]+)\])?\s*[:.—-]\s*(.+)$/);
+      const bm = rawText.match(/^(Глава|Блок)\s+(\d+)\s*(?:\[([^\]]+)\])?\s*[:.—-]\s*(.+)$/);
       if (bm) {
-        const rangeHtml = bm[2] ? `<span class="block-time" data-range="${escHtml(bm[2])}">${escHtml(bm[2])}</span>` : '';
-        out.push(`<h${lvl} id="${id}" class="block-heading" data-block="${bm[1]}"><span class="block-kicker"><span class="block-num">Глава ${bm[1]}</span>${rangeHtml}</span><span class="block-title">${inlineMd(bm[3])}</span></h${lvl}>`);
+        const rangeHtml = bm[3] ? `<span class="block-time" data-range="${escHtml(bm[3])}">${escHtml(bm[3])}</span>` : '';
+        out.push(`<h${lvl} id="${id}" class="block-heading" data-block="${bm[2]}"><span class="block-kicker"><span class="block-num">${bm[1]} ${bm[2]}</span>${rangeHtml}</span><span class="block-title">${inlineMd(bm[4])}</span></h${lvl}>`);
       } else {
         out.push(`<h${lvl} id="${id}">${inlineMd(rawText)}</h${lvl}>`);
       }
